@@ -4,7 +4,8 @@ import { TILE_SIZE, UNIT_DEFS, WORLD_HEIGHT, WORLD_WIDTH, computeMitigatedDamage
 import { getBuildingCenter } from './buildings.js';
 import { spawnArrow, spawnCorpse, spawnDust, spawnParticles, spawnPopup } from './entities.js';
 import { sound } from './audio.js';
-import { canOccupyPosition, findGridPath } from './pathfinding.js';
+import { canOccupyPosition, canTraverseSegment, findGridPath } from './pathfinding.js';
+import { createMovementGrid, moveWithAvoidance } from './movement.js';
 
 let nextUnitId = 1;
 
@@ -59,6 +60,8 @@ export function createUnit(type, x, y, diffDef = null) {
     targetY: null,
     targetUnitId: null,
     targetBuildingId: null,
+    stuckTimer: 0,
+    stuckRetryTimer: 0,
     facing: def.team === 'enemy' ? -1 : 1,
     animTimer: Math.random() * 1.2,
     patrolTimer: 2 + Math.random() * 4,
@@ -112,6 +115,12 @@ function steerAlongRoute(unit, goalX, goalY, world, buildings, speed, dt, dynami
   }
   if (unit.pathFailed) return { x: 0, y: 0 };
 
+  while (
+    unit.path.length > 1 &&
+    canTraverseSegment(world, buildings, unit.x, unit.y, unit.path[1].x, unit.path[1].y, unit.collisionRadius)
+  ) {
+    unit.path.shift();
+  }
   while (unit.path.length && Math.hypot(unit.path[0].x - unit.x, unit.path[0].y - unit.y) <= 5) {
     unit.path.shift();
   }
@@ -124,21 +133,14 @@ function steerAlongRoute(unit, goalX, goalY, world, buildings, speed, dt, dynami
     const dx = resolvedX - unit.x;
     const dy = resolvedY - unit.y;
     const distance = Math.hypot(dx, dy) || 1;
-    return { x: (dx / distance) * speed, y: (dy / distance) * speed };
+    const movementSpeed = Math.min(speed, distance * 5);
+    return { x: (dx / distance) * movementSpeed, y: (dy / distance) * movementSpeed, lookAheadDistance: distance };
   }
   const dx = waypoint.x - unit.x;
   const dy = waypoint.y - unit.y;
   const distance = Math.hypot(dx, dy) || 1;
-  return { x: (dx / distance) * speed, y: (dy / distance) * speed };
-}
-
-function canOccupyUnitPosition(units, unit, x, y, world, buildings) {
-  if (!canOccupyPosition(world, buildings, x, y, unit.collisionRadius)) return false;
-  return units.every((other) => {
-    if (other.id === unit.id || other.hp <= 0) return true;
-    const minDistance = unit.collisionRadius + (other.collisionRadius || 6);
-    return Math.hypot(other.x - x, other.y - y) >= minDistance;
-  });
+  const movementSpeed = Math.min(speed, distance * 5);
+  return { x: (dx / distance) * movementSpeed, y: (dy / distance) * movementSpeed, lookAheadDistance: distance };
 }
 
 export function assignFormationMove(units, destX, destY, world = null, buildings = []) {
@@ -209,8 +211,10 @@ export function getSoldierStatus(u) {
   return 'Holding';
 }
 
-export function updateUnits(game, dt) {
+export function updateUnits(game, dt, movementGrid = null) {
   const { units, buildings, projectiles, particles, popups, world, resources } = game;
+  const ownsMovementGrid = !movementGrid;
+  movementGrid = movementGrid || createMovementGrid((game.workers || []).concat(units));
 
   // First remove fallen units and award gold for defeated enemies
   for (let i = units.length - 1; i >= 0; i--) {
@@ -260,6 +264,7 @@ export function updateUnits(game, dt) {
     let movementGoalX = null;
     let movementGoalY = null;
     let dynamicMovementGoal = false;
+    let lookAheadDistance = Infinity;
 
     // Gentle living patrol on Title screen
     if (game.isTitleMode) {
@@ -477,6 +482,7 @@ export function updateUnits(game, dt) {
       );
       moveX = direction.x;
       moveY = direction.y;
+      lookAheadDistance = direction.lookAheadDistance;
       if (u.pathFailed) {
         if (!u.pathFailureNotified) {
           const now = game.time || 0;
@@ -494,40 +500,34 @@ export function updateUnits(game, dt) {
       }
     }
 
-    // Soft separation force so soldiers stay crisp and legible
-    let sepX = 0;
-    let sepY = 0;
-    for (let j = 0; j < units.length; j++) {
-      if (i === j) continue;
-      const o = units[j];
-      const dx = u.x - o.x;
-      const dy = u.y - o.y;
-      const d = Math.hypot(dx, dy);
-      if (d > 0.1 && d < 14) {
-        const push = (14 - d) * 2.1;
-        sepX += (dx / d) * push;
-        sepY += (dy / d) * push;
+    const oldX = u.x;
+    const oldY = u.y;
+    if (moving) {
+      moveWithAvoidance(u, moveX, moveY, dt, world, buildings, movementGrid, lookAheadDistance);
+      if (Math.hypot(u.x - oldX, u.y - oldY) < 0.08) {
+        u.stuckTimer += dt;
+        u.stuckRetryTimer = Math.max(0, u.stuckRetryTimer - dt);
+        if (u.stuckTimer >= 1.6 && u.stuckRetryTimer === 0 && movementGoalX !== null && movementGoalY !== null) {
+          routeUnitTo(u, movementGoalX, movementGoalY, world, buildings);
+          u.stuckTimer = 0;
+          u.stuckRetryTimer = 0.45;
+        }
+      } else {
+        u.stuckTimer = 0;
       }
-    }
-
-    const nextX = u.x + (moveX + sepX) * dt;
-    const nextY = u.y + (moveY + sepY) * dt;
-
-    // Collision circles keep movement clear of terrain and structure footprints.
-    if (canOccupyUnitPosition(units, u, nextX, nextY, world, buildings)) {
-      u.x = nextX;
-      u.y = nextY;
     } else {
-      if (canOccupyUnitPosition(units, u, nextX, u.y, world, buildings)) u.x = nextX;
-      if (canOccupyUnitPosition(units, u, u.x, nextY, world, buildings)) u.y = nextY;
+      u.moveVx = 0;
+      u.moveVy = 0;
+      u.stuckTimer = 0;
     }
 
     // Clamp to map bounds
     u.x = Math.max(10, Math.min(WORLD_WIDTH - 10, u.x));
     u.y = Math.max(14, Math.min(WORLD_HEIGHT - 10, u.y));
 
-    if (Math.abs(moveX) > 2) u.facing = moveX >= 0 ? 1 : -1;
-    if (moving) {
+    const actuallyMoving = Math.hypot(u.x - oldX, u.y - oldY) > 0.05;
+    if (Math.abs(u.moveVx || 0) > 2) u.facing = u.moveVx >= 0 ? 1 : -1;
+    if (actuallyMoving) {
       u.animTimer += dt * 8.5;
       u.dustTimer -= dt;
       if (u.dustTimer <= 0) {
@@ -570,4 +570,5 @@ export function updateUnits(game, dt) {
       projectiles.splice(i, 1);
     }
   }
+  if (ownsMovementGrid) movementGrid.finish();
 }

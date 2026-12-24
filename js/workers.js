@@ -6,13 +6,12 @@ import {
   BUILDING_DEFS,
   TILE_SIZE,
   WORKER_CONFIG,
-  WORLD_HEIGHT,
-  WORLD_WIDTH,
 } from './config.js';
 import { spawnDust, spawnParticles, spawnPopup } from './entities.js';
 import { sound } from './audio.js';
 import { PRODUCTION_TABLES, ResourceManager, StorageManager } from './economy.js';
-import { canOccupyPosition, findGridPath } from './pathfinding.js';
+import { canOccupyPosition, canTraverseSegment, findGridPath } from './pathfinding.js';
+import { createMovementGrid, moveWithAvoidance } from './movement.js';
 
 let nextWorkerId = 1;
 
@@ -80,6 +79,8 @@ export function createWorker(x, y) {
     dustTimer: 0.3,
     path: [], // array of {x, y} world waypoints
     pathFailed: false,
+    pathStuckTimer: 0,
+    pathRetryTimer: 0,
     targetX: x,
     targetY: y,
     // Economy employment fields
@@ -185,7 +186,7 @@ export function getWorkerStatusInfo(worker, buildings) {
 }
 
 // ============================================================
-// LIGHTWEIGHT GRID BFS PATHFINDER (avoids water, buildings & walls)
+// GRID A* PATHFINDER (avoids water, buildings & walls)
 // ============================================================
 // Pick a clean walkable perimeter work spot around a building
 function getPerimeterSlot(b, slotIndex) {
@@ -235,6 +236,7 @@ export function setWorkerPathTo(worker, world, buildings, destX, destY) {
   if (!p) {
     worker.path = [];
     worker.pathFailed = true;
+    worker.pathRetryTimer = 1.2;
     worker.targetX = destX;
     worker.targetY = destY;
     return false;
@@ -244,6 +246,8 @@ export function setWorkerPathTo(worker, world, buildings, destX, destY) {
   }
   worker.path = p;
   worker.pathFailed = false;
+  worker.pathStuckTimer = 0;
+  worker.pathRetryTimer = 0;
   worker.targetX = destX;
   worker.targetY = destY;
   return true;
@@ -432,13 +436,25 @@ export function assignWorkerToBuilding(game, worker, building, kind = 'build') {
   }
 }
 
-function stepAlongPath(worker, dt, speed, workers, particles, world, buildings) {
-  if (worker.pathFailed) return false;
+function stepAlongPath(worker, dt, speed, particles, world, buildings, movementGrid) {
+  if (worker.pathFailed) {
+    worker.pathRetryTimer = Math.max(0, worker.pathRetryTimer - dt);
+    if (worker.pathRetryTimer === 0) {
+      setWorkerPathTo(worker, world, buildings, worker.targetX, worker.targetY);
+    }
+    return false;
+  }
   if (!worker.path || worker.path.length === 0) return true;
   const nextWaypoint = worker.path[0];
   if (!canOccupyPosition(world, buildings, nextWaypoint.x, nextWaypoint.y, worker.collisionRadius)) {
     setWorkerPathTo(worker, world, buildings, worker.targetX, worker.targetY);
     if (worker.pathFailed || worker.path.length === 0) return !worker.pathFailed;
+  }
+  while (
+    worker.path.length > 1 &&
+    canTraverseSegment(world, buildings, worker.x, worker.y, worker.path[1].x, worker.path[1].y, worker.collisionRadius)
+  ) {
+    worker.path.shift();
   }
   const wp = worker.path[0];
   const dx = wp.x - worker.x;
@@ -447,43 +463,44 @@ function stepAlongPath(worker, dt, speed, workers, particles, world, buildings) 
 
   if (dist <= 4.5) {
     worker.path.shift();
+    worker.pathStuckTimer = 0;
     return worker.path.length === 0;
   }
 
-  let vx = (dx / dist) * speed;
-  let vy = (dy / dist) * speed;
-
-  // Soft separation so workers never overlap each other
-  for (let i = 0; i < workers.length; i++) {
-    const o = workers[i];
-    if (o.id === worker.id) continue;
-    const sx = worker.x - o.x;
-    const sy = worker.y - o.y;
-    const sd = Math.hypot(sx, sy);
-    if (sd > 0.2 && sd < 13) {
-      const push = (13 - sd) * 2.0;
-      vx += (sx / sd) * push;
-      vy += (sy / sd) * push;
+  const approachSpeed = Math.min(speed, dist * 5);
+  const previousDistance = dist;
+  const moved = moveWithAvoidance(
+    worker,
+    (dx / dist) * approachSpeed,
+    (dy / dist) * approachSpeed,
+    dt,
+    world,
+    buildings,
+    movementGrid,
+    dist
+  );
+  const remainingDistance = Math.hypot(wp.x - worker.x, wp.y - worker.y);
+  if (moved && remainingDistance < previousDistance - 0.05) {
+    worker.pathStuckTimer = 0;
+  } else {
+    worker.pathStuckTimer += dt;
+    worker.pathRetryTimer = Math.max(0, worker.pathRetryTimer - dt);
+    if (worker.pathStuckTimer >= 1.6 && worker.pathRetryTimer === 0) {
+      setWorkerPathTo(worker, world, buildings, worker.targetX, worker.targetY);
+      worker.pathRetryTimer = 0.45;
+      worker.pathStuckTimer = 0;
     }
   }
-
-  const nextX = Math.max(12, Math.min(WORLD_WIDTH - 12, worker.x + vx * dt));
-  const nextY = Math.max(14, Math.min(WORLD_HEIGHT - 12, worker.y + vy * dt));
-  const noWorkerOverlap = workers.every((other) => {
-    if (other.id === worker.id) return true;
-    return Math.hypot(other.x - nextX, other.y - nextY) >= 10;
-  });
-  if (noWorkerOverlap && canOccupyPosition(world, buildings, nextX, nextY, worker.collisionRadius)) {
-    worker.x = nextX;
-    worker.y = nextY;
-  }
-  if (Math.abs(vx) > 2) worker.facing = vx >= 0 ? 1 : -1;
-  worker.animTimer += dt * 7.5;
-
-  worker.dustTimer -= dt;
-  if (worker.dustTimer <= 0) {
-    worker.dustTimer = 0.34 + Math.random() * 0.14;
-    spawnDust(particles, worker.x, worker.y + 1);
+  if (moved) {
+    if (Math.abs(worker.moveVx) > 2) worker.facing = worker.moveVx >= 0 ? 1 : -1;
+    worker.animTimer += dt * 7.5;
+    worker.dustTimer -= dt;
+    if (worker.dustTimer <= 0) {
+      worker.dustTimer = 0.34 + Math.random() * 0.14;
+      spawnDust(particles, worker.x, worker.y + 1);
+    }
+  } else {
+    worker.animTimer = 0;
   }
   return false;
 }
@@ -611,8 +628,10 @@ function assignNextResourceJob(game, w, workB) {
   return true;
 }
 
-export function updateWorkers(game, dt) {
+export function updateWorkers(game, dt, movementGrid = null) {
   const { workers, buildings, world, particles } = game;
+  const ownsMovementGrid = !movementGrid;
+  movementGrid = movementGrid || createMovementGrid(workers.concat(game.units || []));
 
   for (let i = 0; i < workers.length; i++) {
     const w = workers[i];
@@ -724,7 +743,7 @@ export function updateWorkers(game, dt) {
       }
 
       case WORKER_STATES.RETURNING_HOME: {
-        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed * 0.72, workers, particles, world, buildings);
+        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed * 0.72, particles, world, buildings, movementGrid);
         if (arrived) {
           w.state = WORKER_STATES.IDLE;
           w.animTimer = 0;
@@ -734,7 +753,7 @@ export function updateWorkers(game, dt) {
       }
 
       case WORKER_STATES.WALKING_TO_MATERIAL: {
-        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed, workers, particles, world, buildings);
+        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed, particles, world, buildings, movementGrid);
         if (arrived) {
           w.state = WORKER_STATES.COLLECTING_MATERIAL;
           w.collectTimer = 0.45;
@@ -758,7 +777,7 @@ export function updateWorkers(game, dt) {
       }
 
       case WORKER_STATES.WALKING_TO_CONSTRUCTION: {
-        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.carrySpeed, workers, particles, world, buildings);
+        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.carrySpeed, particles, world, buildings, movementGrid);
         if (arrived && taskB) {
           w.carrying = null;
           w.state = WORKER_STATES.BUILDING;
@@ -773,7 +792,7 @@ export function updateWorkers(game, dt) {
       }
 
       case WORKER_STATES.WALKING_TO_REPAIR: {
-        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.carrySpeed, workers, particles, world, buildings);
+        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.carrySpeed, particles, world, buildings, movementGrid);
         if (arrived && taskB) {
           w.carrying = null;
           w.state = WORKER_STATES.REPAIRING;
@@ -831,7 +850,7 @@ export function updateWorkers(game, dt) {
           w.state = WORKER_STATES.RETURNING_HOME;
           break;
         }
-        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed, workers, particles, world, buildings);
+        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed, particles, world, buildings, movementGrid);
         // Stuck recovery while walking to workplace
         if (Math.hypot(w.x - w.lastPosX, w.y - w.lastPosY) < 0.8) {
           w.stuckTimer = (w.stuckTimer || 0) + dt;
@@ -864,7 +883,7 @@ export function updateWorkers(game, dt) {
           assignNextResourceJob(game, w, workB);
           break;
         }
-        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed, workers, particles, world, buildings);
+        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed, particles, world, buildings, movementGrid);
         // Stuck recovery during travel
         if (Math.hypot(w.x - w.lastPosX, w.y - w.lastPosY) < 0.8) {
           w.stuckTimer = (w.stuckTimer || 0) + dt;
@@ -1000,7 +1019,7 @@ export function updateWorkers(game, dt) {
       }
 
       case WORKER_STATES.RETURNING_TO_STORAGE: {
-        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.carrySpeed, workers, particles, world, buildings);
+        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.carrySpeed, particles, world, buildings, movementGrid);
         if (Math.hypot(w.x - w.lastPosX, w.y - w.lastPosY) < 0.8) {
           w.stuckTimer = (w.stuckTimer || 0) + dt;
           if (w.stuckTimer > 2.5) {
@@ -1117,6 +1136,7 @@ export function updateWorkers(game, dt) {
               assignNextResourceJob(game, w, workB);
             }
           }
+          if (ownsMovementGrid) movementGrid.finish();
         }
         break;
       }
