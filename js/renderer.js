@@ -17,9 +17,11 @@ import {
   WORLD_WIDTH,
 } from './config.js';
 import { getBuildingCenter, getConstructionStage, getWallMask } from './buildings.js';
-import { WORKER_STATES } from './workers.js';
+import { WORKER_STATE } from './sim/simulation.js';
+import { renderDebugOverlay } from './sim/debug.js';
 import { PRODUCTION_TABLES } from './economy.js';
 import { RAMPS } from './pixelArt.js';
+import { getBuildingVariant, getDamageTier } from './art/buildingDefs.js';
 
 export class Renderer {
   constructor(canvas, sprites) {
@@ -47,6 +49,13 @@ export class Renderer {
     return {
       x: (sx - this.viewW / 2) / camera.zoom + camera.x,
       y: (sy - this.viewH / 2) / camera.zoom + camera.y,
+    };
+  }
+
+  worldToScreen(wx, wy, camera) {
+    return {
+      x: (wx - camera.x) * camera.zoom + this.viewW / 2,
+      y: (wy - camera.y) * camera.zoom + this.viewH / 2,
     };
   }
 
@@ -163,61 +172,49 @@ export class Renderer {
       return progress < 0.42 ? 'attack0' : 'attack1';
     }
     if (u.hurtAnimTimer > 0) return 'hurt';
-    if (u.blockAnimTimer > 0) return 'block';
+    if (u.blockAnimTimer > 0 || u.stance === 'hold') return 'block';
     if (u.animTimer > 0) {
       const f = Math.floor(u.animTimer) % 4;
       return `walk${f}`;
     }
     if (u.isBlinking) return 'blink';
+    if (u.type === 'king' && Math.sin(time * 0.9 + (u.idlePhase || 0)) > 0.72) return 'command';
     // Gentle breathing idle cycle
     return Math.sin(time * 2.6 + (u.idlePhase || 0)) > 0.25 ? 'idle1' : 'idle0';
   }
 
   selectWorkerPose(w, time) {
-    if (
-      w.state === WORKER_STATES.WALKING_TO_CONSTRUCTION ||
-      w.state === WORKER_STATES.WALKING_TO_REPAIR ||
-      w.state === WORKER_STATES.RETURNING_TO_STORAGE
-    ) {
-      if (w.carrying === 'stone' || w.carrying === 'gold') {
-        return Math.floor(w.animTimer) % 2 === 0 ? 'carryStone0' : 'carryStone1';
-      }
-      if (w.carrying === 'wood' || w.carrying === 'food') {
-        return Math.floor(w.animTimer) % 2 === 0 ? 'carryWood0' : 'carryWood1';
-      }
+    if (w.state === WORKER_STATE.TRANSPORTING) {
+      const f = Math.floor(w.animTimer) % 2;
+      if (w.carrying === 'gold') return f === 0 ? 'carryGold0' : 'carryGold1';
+      if (w.carrying === 'stone') return f === 0 ? 'carryStone0' : 'carryStone1';
+      if (w.carrying === 'food') return f === 0 ? 'carryFood0' : 'carryFood1';
+      if (w.carrying === 'wood') return f === 0 ? 'carryWood0' : 'carryWood1';
       return `walk${Math.floor(w.animTimer) % 4}`;
     }
-    if (
-      w.state === WORKER_STATES.WALKING_TO_MATERIAL ||
-      w.state === WORKER_STATES.WALKING_TO_WORKPLACE ||
-      w.state === WORKER_STATES.MOVING_TO_RESOURCE ||
-      w.state === WORKER_STATES.RETURNING_HOME
-    ) {
+    if (w.state === WORKER_STATE.MOVING || w.state === WORKER_STATE.RETURNING) {
       return `walk${Math.floor(w.animTimer) % 4}`;
     }
-    if (
-      w.state === WORKER_STATES.COLLECTING_MATERIAL ||
-      w.state === WORKER_STATES.COLLECTING ||
-      w.state === WORKER_STATES.DEPOSITING
-    ) {
-      return Math.floor(time * 5 + (w.idlePhase || 0)) % 2 === 0 ? 'place0' : 'place1';
-    }
-    if (w.state === WORKER_STATES.WORKING) {
+    if (w.state === WORKER_STATE.GATHERING) {
       const f = Math.floor(w.actionTimer) % 2;
-      if (w.workplaceType === 'woodcutter') return f === 0 ? 'saw0' : 'saw1';
-      if (w.workplaceType === 'farm') return f === 0 ? 'place0' : 'place1';
+      if (w.workplaceType === 'woodcutter' || w.workMode === 'chop') return f === 0 ? 'chop0' : 'chop1';
+      if (w.workplaceType === 'quarry' || w.workplaceType === 'gold_mine' || w.workMode === 'mine') {
+        return f === 0 ? 'mine0' : 'mine1';
+      }
+      if (w.workMode === 'saw') return f === 0 ? 'saw0' : 'saw1';
+      if (w.workplaceType === 'farm' || w.workMode === 'place') return f === 0 ? 'place0' : 'place1';
       return f === 0 ? 'hammer0' : 'hammer1';
     }
-    if (w.state === WORKER_STATES.REPAIRING) {
+    if (w.state === WORKER_STATE.REPAIRING) {
       return Math.floor(w.actionTimer) % 2 === 0 ? 'repair0' : 'repair1';
     }
-    if (w.state === WORKER_STATES.BUILDING) {
+    if (w.state === WORKER_STATE.CONSTRUCTING) {
       const f = Math.floor(w.actionTimer) % 2;
       if (w.workMode === 'saw') return f === 0 ? 'saw0' : 'saw1';
       if (w.workMode === 'place') return f === 0 ? 'place0' : 'place1';
       return f === 0 ? 'hammer0' : 'hammer1';
     }
-    if (w.state === WORKER_STATES.RESTING) {
+    if (w.state === WORKER_STATE.WAITING) {
       return Math.sin(time * 1.8 + (w.idlePhase || 0)) > 0.2 ? 'idle1' : 'idle0';
     }
     if (w.isBlinking) return 'blink';
@@ -454,7 +451,12 @@ export class Renderer {
 
   render(game) {
     const ctx = this.ctx;
-    const { world, camera, buildings, units, workers, corpses, projectiles, particles, popups, ripples, time } = game;
+    const { world, camera, buildings, units, workers, corpses, collapses, projectiles, particles, popups, ripples, time } = game;
+
+    if (game.showcase && game.showcase.active) {
+      game.showcase.render(ctx, this, time);
+      return;
+    }
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
@@ -619,6 +621,11 @@ export class Renderer {
         );
       }
     }
+    if (game.selectedDeposit) {
+      const dtx = (game.selectedDeposit.tx + 0.5) * TILE_SIZE;
+      const dty = (game.selectedDeposit.ty + 0.5) * TILE_SIZE;
+      this.drawRangeCircle(ctx, dtx, dty, 18, 'rgba(245, 212, 110, 0.9)');
+    }
     if (game.selectedWorkerId && workers) {
       const selW = workers.find((w) => w.id === game.selectedWorkerId);
       if (selW && selW.targetDeposit) {
@@ -764,50 +771,62 @@ export class Renderer {
         const b = it.b;
         const bx = b.tx * TILE_SIZE;
         const by = b.ty * TILE_SIZE;
+        const assembler = this.sprites.buildingAssembler;
+        const variant = getBuildingVariant(b);
+        const dmgTier = getDamageTier(b);
 
         if (!b.built) {
           const stage = getConstructionStage(b);
+          const modSp = assembler
+            ? assembler.getSprite(b.type, { variant, stage: stage.index, damageTier: 0 })
+            : null;
           const stArr = this.sprites.constructionStages && this.sprites.constructionStages[b.type];
-          if (stArr && stArr[stage.index]) {
-            const stSp = stArr[stage.index];
-            if (b.type === 'house') ctx.drawImage(stSp, bx - 2, by - 14, 36, 46);
+          const stSp = modSp || (stArr && stArr[stage.index]);
+          if (stSp) {
+            if (b.type === 'keep') ctx.drawImage(stSp, bx, by - 22, 96, 118);
+            else if (b.type === 'house') ctx.drawImage(stSp, bx - 2, by - 14, 36, 46);
             else if (b.type === 'watchtower') ctx.drawImage(stSp, bx - 2, by - 30, 36, 64);
             else if (b.type === 'barracks') ctx.drawImage(stSp, bx - 2, by - 14, 68, 78);
             else if (b.type === 'wall') ctx.drawImage(stSp, bx, by - 8, 32, 40);
-            else ctx.drawImage(stSp, bx, by - 8, b.width * TILE_SIZE, b.height * TILE_SIZE + 8);
+            else if (b.type === 'stockpile') ctx.drawImage(stSp, bx, by, 64, 64);
+            else ctx.drawImage(stSp, bx - 2, by - 14, 68, 78);
           } else {
             const key = `${b.width}x${b.height}`;
             const sp = this.sprites.construction[key] || this.sprites.construction['1x1'];
             ctx.drawImage(sp, bx, by - 8, b.width * TILE_SIZE, b.height * TILE_SIZE + 8);
           }
         } else if (b.type === 'keep') {
-          ctx.drawImage(this.sprites.buildings.keep, bx, by - 22, 96, 118);
+          const sp = (assembler && assembler.getSprite('keep', { variant, stage: 5, damageTier: dmgTier })) || this.sprites.buildings.keep;
+          ctx.drawImage(sp, bx, by - 22, 96, 118);
           this.drawWavingFlag(ctx, bx + 49, by - 20, time, true);
-          // Flickering gatehouse torches!
           this.drawTorchFlame(ctx, bx + 40.5, by + 70, time, 0.2, 0.9);
           this.drawTorchFlame(ctx, bx + 55.5, by + 70, time, 1.7, 0.9);
-          if (b.hp < b.maxHp) this.drawBuildingDamage(ctx, b, bx, by);
+          if (dmgTier >= 3) this.drawTorchFlame(ctx, bx + 28, by + 22, time, 3.1, 1.3);
         } else if (b.type === 'watchtower') {
-          ctx.drawImage(this.sprites.buildings.watchtower, bx - 2, by - 30, 36, 64);
+          const sp = (assembler && assembler.getSprite('watchtower', { variant, stage: 5, damageTier: dmgTier })) || this.sprites.buildings.watchtower;
+          ctx.drawImage(sp, bx - 2, by - 30, 36, 64);
           this.drawWavingFlag(ctx, bx + 17, by - 29, time + b.tx * 0.7, false);
-          if (b.hp < b.maxHp) this.drawBuildingDamage(ctx, b, bx, by);
+          if (dmgTier >= 3) this.drawTorchFlame(ctx, bx + 16, by - 4, time, b.tx, 1.1);
         } else if (b.type === 'barracks') {
-          ctx.drawImage(this.sprites.buildings.barracks, bx - 2, by - 14, 68, 78);
-          if (b.hp < b.maxHp) this.drawBuildingDamage(ctx, b, bx, by);
+          const sp = (assembler && assembler.getSprite('barracks', { variant, stage: 5, damageTier: dmgTier })) || this.sprites.buildings.barracks;
+          ctx.drawImage(sp, bx - 2, by - 14, 68, 78);
+          if (dmgTier >= 3) this.drawTorchFlame(ctx, bx + 24, by + 18, time, b.tx, 1.2);
         } else if (b.type === 'house') {
-          ctx.drawImage(this.sprites.buildings.house, bx - 2, by - 14, 36, 46);
-          if (b.hp < b.maxHp) this.drawBuildingDamage(ctx, b, bx, by);
+          const sp = (assembler && assembler.getSprite('house', { variant, stage: 5, damageTier: dmgTier })) || this.sprites.buildings.house;
+          ctx.drawImage(sp, bx - 2, by - 14, 36, 46);
+          if (dmgTier >= 3) this.drawTorchFlame(ctx, bx + 14, by + 4, time, b.ty, 1.0);
         } else if (b.type === 'wall') {
           const mask = getWallMask(b, buildings);
-          const damaged = b.hp < b.maxHp * 0.6;
-          const sp = damaged ? this.sprites.wallsDamaged[mask] : this.sprites.walls[mask];
+          const sp = (assembler && assembler.getSprite('wall', { stage: 5, damageTier: dmgTier, mask })) || (dmgTier >= 2 ? this.sprites.wallsDamaged[mask] : this.sprites.walls[mask]);
           ctx.drawImage(sp, bx, by - 8, 32, 40);
-          if (b.hp < b.maxHp * 0.4) this.drawBuildingDamage(ctx, b, bx, by);
+          if (dmgTier >= 3) this.drawBuildingDamage(ctx, b, bx, by);
         } else if (b.type === 'stockpile') {
-          ctx.drawImage(this.sprites.buildings.stockpile, bx, by, 64, 64);
-          if (b.hp < b.maxHp) this.drawBuildingDamage(ctx, b, bx, by);
+          const sp = (assembler && assembler.getSprite('stockpile', { variant, stage: 5, damageTier: dmgTier })) || this.sprites.buildings.stockpile;
+          ctx.drawImage(sp, bx, by, 64, 64);
         } else if (this.sprites.buildings[b.type]) {
-          ctx.drawImage(this.sprites.buildings[b.type], bx - 2, by - 14, 68, 78);
+          const sp = (assembler && assembler.getSprite(b.type, { variant, stage: 5, damageTier: dmgTier })) || this.sprites.buildings[b.type];
+          ctx.drawImage(sp, bx - 2, by - 14, 68, 78);
+          if (dmgTier >= 3) this.drawTorchFlame(ctx, bx + 28, by + 16, time, b.tx + b.ty, 1.1);
           if (b.type === 'market') {
             // Animated Merchant NPC gently gesturing behind the Market counter
             const bob = Math.sin(time * 2.6) > 0.35 ? -1 : 0;
@@ -827,7 +846,6 @@ export class Renderer {
             ctx.fillStyle = RAMPS.skin[3];
             ctx.fillRect(mx + 6, my + 3 + wave, 1, 2);
           }
-          if (b.hp < b.maxHp) this.drawBuildingDamage(ctx, b, bx, by);
         }
 
         if (b.hitFlash > 0) {
@@ -899,7 +917,16 @@ export class Renderer {
         }
       } else if (it.kind === 'worker') {
         const w = it.w;
-        const workerVariants = this.sprites.workers;
+        const profKey =
+          w.state === WORKER_STATE.CONSTRUCTING || w.state === WORKER_STATE.REPAIRING
+            ? 'builder'
+            : w.workplaceType;
+        const profSet =
+          profKey &&
+          this.sprites.workers &&
+          this.sprites.workers.professions &&
+          this.sprites.workers.professions[profKey];
+        const workerVariants = profSet || this.sprites.workers;
         if (workerVariants && workerVariants.length > 0) {
           const frames = workerVariants[(w.variant || 0) % workerVariants.length];
           const pose = this.selectWorkerPose(w, time);
@@ -936,7 +963,7 @@ export class Renderer {
           ctx.restore();
 
           // Visible resource bundle indicator when carrying economy goods to storage
-          if (w.carrying && w.state === WORKER_STATES.RETURNING_TO_STORAGE) {
+          if (w.carrying && w.state === WORKER_STATE.TRANSPORTING) {
             const by = wy - 21;
             ctx.fillStyle = RAMPS.outline;
             ctx.fillRect(wx - 4, by - 1, 8, 5);
@@ -977,7 +1004,7 @@ export class Renderer {
             ctx.fillRect(wx + 4, wy - 21, 2, 2);
           }
 
-          if (w.state === WORKER_STATES.WAITING_STORAGE_FULL) {
+          if (w.state === WORKER_STATE.WAITING && w.waitReason === 'storage_full') {
             ctx.fillStyle = '#1d120b';
             ctx.fillRect(wx - 3, wy - 37, 6, 8);
             ctx.fillStyle = '#f5a642';
@@ -1048,6 +1075,32 @@ export class Renderer {
       ctx.fillRect(-6, -1.5, 2, 1);
       ctx.fillRect(-6, 0.5, 2, 1);
       ctx.restore();
+    }
+
+    // 9b. Building Collapse Rubble & Debris Animation
+    if (collapses && collapses.length > 0) {
+      for (let i = 0; i < collapses.length; i++) {
+        const col = collapses[i];
+        const alpha = Math.max(0, Math.min(1, col.life / 1.1));
+        ctx.globalAlpha = alpha;
+        for (let p = 0; p < col.pieces.length; p++) {
+          const pc = col.pieces[p];
+          const py = Math.round(pc.y - pc.z);
+          ctx.save();
+          ctx.translate(Math.round(pc.x), py);
+          ctx.rotate(pc.rot);
+          ctx.fillStyle = '#1b1310';
+          ctx.fillRect(-pc.w / 2 - 1, -pc.h / 2 - 1, pc.w + 2, pc.h + 2);
+          ctx.fillStyle =
+            pc.kind === 'stone' ? '#9e8f7e' : pc.kind === 'wood' ? '#794d2c' : '#a34622';
+          ctx.fillRect(-pc.w / 2, -pc.h / 2, pc.w, pc.h);
+          ctx.fillStyle =
+            pc.kind === 'stone' ? '#e6dac1' : pc.kind === 'wood' ? '#c28a56' : '#e6844b';
+          ctx.fillRect(-pc.w / 2, -pc.h / 2, pc.w, 1);
+          ctx.restore();
+        }
+      }
+      ctx.globalAlpha = 1;
     }
 
     // 10. Particles (smoke, embers, dust, hit sparks, wood chips)
@@ -1132,6 +1185,9 @@ export class Renderer {
       ctx.fillText(f.text, fx, fy);
     }
     ctx.globalAlpha = 1;
+
+    // Optional developer-only simulation debug overlay (disabled by default)
+    renderDebugOverlay(ctx, game);
 
     ctx.restore();
 

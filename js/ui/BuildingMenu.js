@@ -23,41 +23,46 @@ export class BuildingMenu {
       return BUILDING_DEFS[id].category === this.activeCategory;
     });
 
+    const ic = this.sprites.icons;
     const cardsHtml = filteredIds
       .map((id) => {
         const def = BUILDING_DEFS[id];
         const canAfford = g.canAfford(def.cost);
-        const footprint = `${def.width}x${def.height}`;
-        const metaLine = [
-          def.productionInfo || '',
-          def.placementReq ? `Req: ${def.placementReq}` : '',
-        ]
-          .filter(Boolean)
-          .join(' · ');
+        const badges = [];
+        if (def.requiredWorkers > 0) {
+          badges.push(`<span class="ctx-meta-chip"><img class="pixel-img" src="${ic.worker}" alt="" />${def.requiredWorkers}</span>`);
+        }
+        if (def.popBonus > 0) {
+          badges.push(`<span class="ctx-meta-chip"><img class="pixel-img" src="${ic.pop}" alt="" />+${def.popBonus}</span>`);
+        }
+        if (id === 'woodcutter') badges.push(`<span class="ctx-meta-chip"><img class="pixel-img" src="${ic.tree}" alt="" /></span>`);
+        if (id === 'quarry') badges.push(`<span class="ctx-meta-chip"><img class="pixel-img" src="${ic.depositStone}" alt="" /></span>`);
+        if (id === 'gold_mine') badges.push(`<span class="ctx-meta-chip"><img class="pixel-img" src="${ic.depositGold}" alt="" /></span>`);
+        if (id === 'stockpile' || id === 'granary') badges.push(`<span class="ctx-meta-chip"><img class="pixel-img" src="${ic.chest}" alt="" /></span>`);
+
         return `
           <article class="build-card ${canAfford ? '' : 'is-unaffordable'}">
-            <button type="button" class="build-card-action" data-build="${id}" title="${def.name} (${footprint})">
+            <button type="button" class="build-card-action" data-build="${id}" aria-label="${def.name}">
               <div class="build-card-top">
-              <div class="build-card-art">
-                <img class="pixel-img" src="${this.sprites.icons[id]}" alt="${def.name}" />
+                <div class="build-card-art">
+                  <img class="pixel-img" src="${ic[id]}" alt="${def.name}" />
+                </div>
+                <span class="ctx-state-dot ${canAfford ? 'is-ok' : 'is-short'}">
+                  <img class="pixel-img" src="${canAfford ? ic.check : ic.blocked}" alt="" />
+                </span>
               </div>
-              <div class="build-card-status ${canAfford ? 'is-ready' : 'is-short'}">
-                ${canAfford ? 'Ready' : 'Low'}
-              </div>
-              </div>
-              <div class="build-card-name">${def.name} <span class="build-footprint">${footprint}</span></div>
-              <div class="build-card-desc">${def.description}</div>
-              ${metaLine ? `<div class="build-card-req">${metaLine}</div>` : ''}
-              <div class="cost-row">${renderCostChips(def.cost, g.resources, this.sprites.icons)}</div>
+              <div class="build-card-name">${def.name}</div>
+              <div class="ctx-card-meta">${badges.join('')}</div>
+              <div class="cost-row">${renderCostChips(def.cost, g.resources, ic)}</div>
             </button>
-            <button type="button" class="item-info-button" data-info-kind="building" data-info-id="${id}" aria-label="More about ${def.name}" title="More information">!</button>
+            <button type="button" class="item-info-button" data-info-kind="building" data-info-id="${id}" aria-label="${def.name}">!</button>
           </article>
         `;
       })
       .join('');
 
     container.innerHTML = `
-      <div class="cat-tab-row" role="tablist" aria-label="Building categories">${tabsHtml}</div>
+      <div class="cat-tab-row" role="tablist" aria-label="Categories">${tabsHtml}</div>
       <div class="card-scroller">${cardsHtml}</div>
     `;
 

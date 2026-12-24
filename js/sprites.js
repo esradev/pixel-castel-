@@ -22,6 +22,7 @@ import { createWorkerSprites } from './workerSprites.js';
 import { createConstructionStages } from './constructionSprites.js';
 import { createBiomeSprites } from './biomeSprites.js';
 import { createEconomySprites } from './economySprites.js';
+import { createBuildingSpriteBundle } from './art/buildingAssembler.js';
 
 const R = RAMPS;
 
@@ -1198,6 +1199,212 @@ function buildIcons(sprites) {
       px(b.ctx, 14, 20, 4, 3, R.outline);
       ctx.drawImage(applyAutoOutline(b.c), 0, 0);
     }),
+    crown: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      px(b.ctx, 5, 19, 22, 6, R.gold[2]);
+      px(b.ctx, 6, 20, 20, 3, R.gold[4]);
+      // Three royal peaks
+      px(b.ctx, 5, 10, 5, 10, R.gold[3]);
+      px(b.ctx, 6, 8, 3, 3, R.gold[5]);
+      px(b.ctx, 13, 7, 6, 13, R.gold[4]);
+      px(b.ctx, 14, 5, 4, 3, R.gold[5]);
+      px(b.ctx, 22, 10, 5, 10, R.gold[3]);
+      px(b.ctx, 23, 8, 3, 3, R.gold[5]);
+      // Fill valley base
+      px(b.ctx, 9, 15, 14, 5, R.gold[3]);
+      // Crimson & sapphire jewels
+      px(b.ctx, 15, 21, 2, 2, R.red[3]);
+      px(b.ctx, 8, 21, 2, 2, R.blue[3]);
+      px(b.ctx, 22, 21, 2, 2, R.blue[3]);
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    axe: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      // Diagonal wooden handle
+      for (let i = 0; i < 16; i++) {
+        px(b.ctx, 8 + i, 24 - i, 3, 3, i % 3 === 0 ? R.wood[3] : R.wood[2]);
+      }
+      // Broad steel blade
+      px(b.ctx, 16, 5, 8, 9, R.steel[3]);
+      px(b.ctx, 18, 6, 6, 7, R.steel[5]);
+      px(b.ctx, 22, 5, 3, 10, R.steel[6] || '#e6eef2');
+      px(b.ctx, 15, 9, 4, 4, R.iron[2]);
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    pickaxe: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      // Wooden shaft
+      for (let i = 0; i < 16; i++) {
+        px(b.ctx, 8 + i, 24 - i, 3, 3, R.wood[2]);
+      }
+      // Curved steel pick head
+      px(b.ctx, 10, 6, 12, 4, R.steel[4]);
+      px(b.ctx, 7, 8, 5, 4, R.steel[3]);
+      px(b.ctx, 20, 8, 5, 4, R.steel[5]);
+      px(b.ctx, 23, 10, 3, 5, R.steel[4]);
+      px(b.ctx, 6, 10, 3, 4, R.steel[2]);
+      px(b.ctx, 15, 7, 4, 4, R.iron[2]);
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    box: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      px(b.ctx, 6, 8, 20, 18, R.wood[1]);
+      px(b.ctx, 8, 10, 16, 14, R.wood[3]);
+      px(b.ctx, 8, 10, 16, 3, R.wood[4]);
+      // Cross braces
+      px(b.ctx, 8, 16, 16, 2, R.wood[1]);
+      px(b.ctx, 15, 10, 2, 14, R.wood[1]);
+      px(b.ctx, 6, 8, 20, 2, R.iron[2]);
+      px(b.ctx, 6, 24, 20, 2, R.iron[2]);
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    wheat: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      for (let i = 0; i < 14; i++) {
+        px(b.ctx, 15, 25 - i, 2, 2, R.wheat[2]);
+      }
+      for (let r = 0; r < 4; r++) {
+        px(b.ctx, 11, 7 + r * 4, 4, 3, R.wheat[4]);
+        px(b.ctx, 17, 7 + r * 4, 4, 3, R.wheat[3]);
+      }
+      px(b.ctx, 14, 5, 4, 3, R.gold[5]);
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    patrol: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      // Two opposing marching arrows in loop
+      px(b.ctx, 7, 9, 14, 3, R.gold[4]);
+      px(b.ctx, 18, 6, 3, 9, R.gold[4]);
+      px(b.ctx, 21, 8, 3, 5, R.gold[5]);
+      px(b.ctx, 24, 10, 2, 2, R.gold[5]);
+
+      px(b.ctx, 11, 20, 14, 3, R.blue[3]);
+      px(b.ctx, 11, 17, 3, 9, R.blue[3]);
+      px(b.ctx, 8, 19, 3, 5, R.blue[4]);
+      px(b.ctx, 6, 21, 2, 2, R.blue[4]);
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    hold: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      // Iron anchor / shield-stop post
+      px(b.ctx, 14, 5, 4, 18, R.steel[4]);
+      px(b.ctx, 9, 8, 14, 3, R.gold[4]);
+      px(b.ctx, 7, 17, 5, 7, R.steel[3]);
+      px(b.ctx, 20, 17, 5, 7, R.steel[3]);
+      px(b.ctx, 9, 22, 14, 4, R.steel[4]);
+      px(b.ctx, 13, 4, 6, 3, R.gold[5]);
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    demolish: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      // Bold red X
+      for (let i = 0; i < 16; i++) {
+        px(b.ctx, 7 + i, 7 + i, 4, 4, R.red[3]);
+        px(b.ctx, 21 - i, 7 + i, 4, 4, R.red[3]);
+        if (i < 14) {
+          px(b.ctx, 8 + i, 7 + i, 2, 2, R.red[4]);
+        }
+      }
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    close: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      for (let i = 0; i < 14; i++) {
+        px(b.ctx, 8 + i, 8 + i, 3, 3, R.parchment || R.plaster[3]);
+        px(b.ctx, 21 - i, 8 + i, 3, 3, R.parchment || R.plaster[3]);
+      }
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    check: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      for (let i = 0; i < 7; i++) {
+        px(b.ctx, 6 + i, 15 + i, 4, 4, R.green[3]);
+      }
+      for (let i = 0; i < 13; i++) {
+        px(b.ctx, 12 + i, 21 - i, 4, 4, R.green[4]);
+      }
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    blocked: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      drawCircle(b.ctx, 16, 16, 11, R.red[2]);
+      drawCircle(b.ctx, 16, 16, 8, R.iron[0]);
+      for (let i = 0; i < 13; i++) {
+        px(b.ctx, 9 + i, 9 + i, 3, 3, R.red[4]);
+      }
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    warn: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      for (let y = 0; y < 18; y++) {
+        const half = Math.max(2, Math.floor((y + 2) * 0.68));
+        px(b.ctx, 16 - half, 6 + y, half * 2, 2, R.gold[4]);
+      }
+      px(b.ctx, 14, 11, 4, 7, R.outline);
+      px(b.ctx, 14, 20, 4, 3, R.outline);
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    chest: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      px(b.ctx, 5, 11, 22, 15, R.wood[1]);
+      px(b.ctx, 7, 13, 18, 11, R.wood[3]);
+      px(b.ctx, 5, 9, 22, 5, R.wood[2]);
+      px(b.ctx, 5, 15, 22, 2, R.gold[3]);
+      px(b.ctx, 13, 13, 6, 7, R.gold[4]);
+      px(b.ctx, 15, 15, 2, 3, R.outline);
+      px(b.ctx, 7, 11, 3, 15, R.iron[2]);
+      px(b.ctx, 22, 11, 3, 15, R.iron[2]);
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    tree: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      px(b.ctx, 13, 19, 6, 9, R.wood[2]);
+      px(b.ctx, 14, 19, 2, 8, R.wood[3]);
+      drawCircle(b.ctx, 16, 13, 9, R.green[1]);
+      drawCircle(b.ctx, 13, 11, 7, R.green[2]);
+      drawCircle(b.ctx, 18, 10, 6, R.green[3]);
+      drawCircle(b.ctx, 15, 8, 4, R.green[4]);
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    depositStone: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      drawEllipse(b.ctx, 16, 19, 11, 7, R.stone[2]);
+      drawEllipse(b.ctx, 13, 15, 7, 6, R.stone[4]);
+      drawEllipse(b.ctx, 20, 17, 6, 5, R.stone[3]);
+      px(b.ctx, 10, 11, 6, 3, R.stone[6]);
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    depositGold: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      drawEllipse(b.ctx, 16, 19, 11, 7, R.slate[1]);
+      drawEllipse(b.ctx, 13, 15, 7, 6, R.slate[2]);
+      px(b.ctx, 10, 13, 5, 4, R.gold[4]);
+      px(b.ctx, 17, 16, 5, 4, R.gold[5]);
+      px(b.ctx, 13, 20, 4, 3, R.gold[4]);
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    flag: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      px(b.ctx, 7, 5, 3, 22, R.wood[3]);
+      px(b.ctx, 10, 6, 15, 11, R.blue[2]);
+      px(b.ctx, 10, 6, 13, 4, R.blue[4]);
+      px(b.ctx, 14, 9, 5, 4, R.gold[4]);
+      px(b.ctx, 6, 25, 6, 3, R.stone[4]);
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
+    returnHome: createIcon((ctx) => {
+      const b = makeCanvas(32, 32);
+      px(b.ctx, 10, 15, 12, 11, R.stone[4]);
+      px(b.ctx, 8, 12, 16, 4, R.stone[5]);
+      px(b.ctx, 8, 9, 3, 3, R.stone[5]);
+      px(b.ctx, 14, 9, 4, 3, R.stone[5]);
+      px(b.ctx, 21, 9, 3, 3, R.stone[5]);
+      px(b.ctx, 14, 20, 4, 6, R.wood[1]);
+      // Little return arrow
+      px(b.ctx, 20, 18, 6, 3, R.gold[4]);
+      px(b.ctx, 18, 16, 3, 7, R.gold[5]);
+      ctx.drawImage(applyAutoOutline(b.c), 0, 0);
+    }),
   };
 }
 
@@ -1244,6 +1451,7 @@ export function createSpriteLibrary() {
     mountain: createBiomeSprites('mountain'),
   };
   const econ = createEconomySprites();
+  const modular = createBuildingSpriteBundle();
 
   const sprites = {
     grass,
@@ -1256,11 +1464,13 @@ export function createSpriteLibrary() {
     goldDeposit: econ.goldDeposit,
     goldDepositDepleted: econ.goldDepositDepleted,
     decorations,
-    walls,
-    wallsDamaged,
-    buildings: { ...buildings, ...econ.buildings },
+    walls: modular.walls,
+    wallsDamaged: modular.wallsDamaged,
+    buildings: { ...buildings, ...econ.buildings, ...modular.buildings },
+    buildingVariants: modular.buildingVariants,
+    buildingAssembler: modular.assembler,
     construction,
-    constructionStages,
+    constructionStages: { ...constructionStages, ...modular.constructionStages },
     units,
     workers,
     biomes,

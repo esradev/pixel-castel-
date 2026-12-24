@@ -58,31 +58,36 @@ export class CommandModeIndicator {
     bar.classList.remove('is-hidden');
     bar.dataset.mode = g.commandMode;
 
+    const ic = this.sprites.icons;
     if (g.commandMode === COMMAND_MODES.BUILDING && g.placingType) {
       const def = BUILDING_DEFS[g.placingType];
-      const costParts = [];
-      if (def.cost.wood) costParts.push(`${def.cost.wood}W`);
-      if (def.cost.stone) costParts.push(`${def.cost.stone}S`);
-      if (def.cost.gold) costParts.push(`${def.cost.gold}G`);
-      this.els.icon.src = this.sprites.icons[def.id];
-      this.els.title.textContent = `BUILDING · ${def.name} (${def.width}x${def.height})`;
-      this.els.hint.textContent = `${costParts.join(' ')} · Select an available location to construct${def.multiPlace ? ' (multi-place)' : ''}.`;
+      const costChips = ['wood', 'stone', 'food', 'gold']
+        .filter((k) => (def.cost[k] || 0) > 0)
+        .map((k) => `<span class="cost-chip ${(g.resources[k] || 0) < def.cost[k] ? 'is-short' : ''}"><img class="pixel-img" src="${ic[k]}" alt="" />${def.cost[k]}</span>`)
+        .join('');
+      this.els.icon.src = ic[def.id];
+      this.els.title.textContent = def.name;
+      this.els.hint.innerHTML = `${costChips}`;
     } else if (g.commandMode === COMMAND_MODES.MOVE) {
-      this.els.icon.src = this.sprites.icons.move;
-      this.els.title.textContent = 'MOVE MODE';
-      this.els.hint.textContent = 'Tap a passable location to move selected soldiers.';
+      this.els.icon.src = ic.move;
+      this.els.title.textContent = 'Move';
+      this.els.hint.innerHTML = '';
     } else if (g.commandMode === COMMAND_MODES.ATTACK) {
-      this.els.icon.src = this.sprites.icons.attack;
-      this.els.title.textContent = 'ATTACK MODE';
-      this.els.hint.textContent = 'Select an enemy target to charge.';
+      this.els.icon.src = ic.attack;
+      this.els.title.textContent = 'Attack';
+      this.els.hint.innerHTML = '';
+    } else if (g.commandMode === COMMAND_MODES.PATROL) {
+      this.els.icon.src = ic.patrol;
+      this.els.title.textContent = 'Patrol';
+      this.els.hint.innerHTML = '';
     } else if (g.commandMode === COMMAND_MODES.REPAIR) {
-      this.els.icon.src = this.sprites.icons.repair;
-      this.els.title.textContent = 'REPAIR MODE';
-      this.els.hint.textContent = 'Select a damaged building to order repairs.';
+      this.els.icon.src = ic.repair;
+      this.els.title.textContent = 'Repair';
+      this.els.hint.innerHTML = '';
     } else {
-      this.els.icon.src = this.sprites.icons.shield;
+      this.els.icon.src = ic.shield;
       this.els.title.textContent = g.commandMode;
-      this.els.hint.textContent = 'Tap Esc or Cancel to return to normal mode.';
+      this.els.hint.innerHTML = '';
     }
   }
 }
@@ -224,27 +229,32 @@ export class PauseMenu {
   renderPauseRoot() {
     const g = this.game;
     this.els.title.textContent = 'Paused';
-    this.els.message.textContent = 'Your kingdom awaits your next command.';
+    this.els.message.textContent = '';
     this.els.stats.classList.remove('is-hidden');
     this.els.stats.innerHTML = `
       <div class="modal-stat">Wave<strong>${g.waveNumber}</strong></div>
-      <div class="modal-stat">Raiders Slain<strong>${g.stats.enemiesDefeated}</strong></div>
+      <div class="modal-stat">Raiders<strong>${g.stats.enemiesDefeated}</strong></div>
       <div class="modal-stat">Built<strong>${g.stats.buildingsConstructed}</strong></div>
       <div class="modal-stat">Workers<strong>${g.workers.length}</strong></div>
     `;
+    const ic = this.sprites.icons;
     this.els.actions.innerHTML = `
       <button type="button" class="gold-btn" id="m-resume">Resume</button>
       <div class="modal-btn-row">
-        <button type="button" class="wood-btn" id="m-save">Save Game</button>
-        <button type="button" class="wood-btn" id="m-settings">Settings</button>
+        <button type="button" class="wood-btn" id="m-sound"><img class="btn-icon pixel-img" src="${g.soundMuted ? ic.soundOff : ic.soundOn}" alt="" />${g.soundMuted ? 'Muted' : 'Sound'}</button>
+        <button type="button" class="wood-btn" id="m-save">Save</button>
       </div>
       <div class="modal-btn-row">
-        <button type="button" class="wood-btn" id="m-help">Help</button>
-        <button type="button" class="wood-btn" id="m-restart">Restart</button>
+        <button type="button" class="wood-btn" id="m-settings"><img class="btn-icon pixel-img" src="${ic.settings}" alt="" />Settings</button>
+        <button type="button" class="wood-btn" id="m-help"><img class="btn-icon pixel-img" src="${ic.help}" alt="" />Help</button>
       </div>
-      <button type="button" class="wood-btn danger" id="m-menu">Main Menu</button>
+      <div class="modal-btn-row">
+        <button type="button" class="wood-btn" id="m-restart">Restart</button>
+        <button type="button" class="wood-btn danger" id="m-menu">Menu</button>
+      </div>
     `;
     document.getElementById('m-resume').addEventListener('click', () => g.togglePause());
+    document.getElementById('m-sound').addEventListener('click', () => { g.toggleMute(); this.renderPauseRoot(); });
     document.getElementById('m-save').addEventListener('click', () => g.saveGame(false));
     document.getElementById('m-settings').addEventListener('click', () => this.renderPauseSettings());
     document.getElementById('m-help').addEventListener('click', () => this.renderPauseHelp());

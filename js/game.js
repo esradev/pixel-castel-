@@ -37,7 +37,6 @@ import {
   findUnitAtWorld,
   resetUnitIds,
   stopUnits,
-  updateUnits,
 } from './soldiers.js';
 import {
   assignWorkerToBuilding,
@@ -47,7 +46,6 @@ import {
   resetWorkerIds,
   sendWorkerHome,
   sendWorkerToWorkplace,
-  updateWorkers,
 } from './workers.js';
 import {
   EconomyManager,
@@ -57,7 +55,11 @@ import {
   WorkplaceManager,
 } from './economy.js';
 import { spawnParticles, spawnPopup, spawnRipple, updateEffects } from './entities.js';
-import { createMovementGrid } from './movement.js';
+import { NavigationSystem } from './sim/core.js';
+import { ReservationSystem } from './sim/interactions.js';
+import { CombatSystem, TaskSystem, UnitManager } from './sim/simulation.js';
+import { toggleDebugMode } from './sim/debug.js';
+import { VisualShowcase } from './art/showcase.js';
 import { Renderer } from './renderer.js';
 import { InputController } from './input.js';
 import { UIController } from './ui.js';
@@ -95,9 +97,12 @@ export class CrownholdGame {
     this.popups = [];
     this.ripples = [];
     this.corpses = [];
+    this.collapses = [];
+    this.showcase = new VisualShowcase(this);
 
     this.selectedBuildingId = null;
     this.selectedWorkerId = null;
+    this.selectedDeposit = null;
     this.placingType = null;
     this.hoverTile = null;
     this.selectBox = null;
@@ -195,6 +200,17 @@ export class CrownholdGame {
         this.lastFrameTime = performance.now();
       }
     });
+
+    // Hidden developer-only debug overlay (Ctrl+Shift+D) & visual showcase (Ctrl+Shift+V)
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
+        e.preventDefault();
+        toggleDebugMode();
+      } else if (e.ctrlKey && e.shiftKey && (e.key === 'V' || e.key === 'v')) {
+        e.preventDefault();
+        if (this.showcase) this.showcase.toggle();
+      }
+    });
   }
 
   resetWorld(mapId = this.mapId, difficultyId = this.difficultyId) {
@@ -208,6 +224,8 @@ export class CrownholdGame {
     resetUnitIds();
     resetWorkerIds();
     this.world.generate(mapDef.seed, this.mapId);
+    NavigationSystem.invalidate(this.world);
+    ReservationSystem.reset(this.world);
     this.resources = { ...INITIAL_RESOURCES };
     if (this.economy) this.economy.reset();
     this.buildings = [];
@@ -219,9 +237,11 @@ export class CrownholdGame {
     this.popups = [];
     this.ripples = [];
     this.corpses = [];
+    this.collapses = [];
 
     this.selectedBuildingId = null;
     this.selectedWorkerId = null;
+    this.selectedDeposit = null;
     this.commandMode = COMMAND_MODES.NORMAL;
     this.placingType = null;
     this.hoverTile = null;
@@ -402,6 +422,8 @@ export class CrownholdGame {
       if (this.world.nodeReservations) {
         this.world.nodeReservations.clear();
       }
+      NavigationSystem.invalidate(this.world);
+      ReservationSystem.reset(this.world);
       this.kingFallen = Boolean(data.kingFallen);
       this.defeatReason = data.defeatReason || null;
       if (data.economy) {
@@ -559,6 +581,10 @@ export class CrownholdGame {
 
     if (minY > maxY) this.camera.y = WORLD_HEIGHT / 2;
     else this.camera.y = Math.max(minY, Math.min(maxY, this.camera.y));
+
+    if (this.ui && this.ui.contextMenu && this.ui.contextMenu.isOpen()) {
+      this.ui.contextMenu.refreshPosition();
+    }
   }
 
   centerOnKeep() {
@@ -710,13 +736,17 @@ export class CrownholdGame {
     this.canvas.classList.toggle('is-placing', this.commandMode === COMMAND_MODES.BUILDING);
     this.canvas.classList.toggle('is-command-move', this.commandMode === COMMAND_MODES.MOVE);
     this.canvas.classList.toggle('is-command-attack', this.commandMode === COMMAND_MODES.ATTACK);
+    this.canvas.classList.toggle('is-command-patrol', this.commandMode === COMMAND_MODES.PATROL);
     this.canvas.classList.toggle('is-command-repair', this.commandMode === COMMAND_MODES.REPAIR);
+    if (this.commandMode !== COMMAND_MODES.NORMAL && this.ui) {
+      this.ui.closeContextMenu();
+    }
     this.ui.renderCommandModeBar();
   }
 
-  enterPlacementMode(type) {
+  enterPlacementMode(type, targetTx = null, targetTy = null) {
     const def = BUILDING_DEFS[type];
-    if (!def) return;
+    if (!def) return false;
     if (!this.canAfford(def.cost)) {
       sound.playError();
       const missing = [];
@@ -725,17 +755,19 @@ export class CrownholdGame {
       if (this.resources.food < (def.cost.food || 0)) missing.push('food');
       if (this.resources.gold < (def.cost.gold || 0)) missing.push('gold');
       this.notify(`Not enough ${missing.join(' or ')}!`, 'warn');
-      return;
+      return false;
     }
     this.ui.closeSheet();
+    this.ui.closeContextMenu();
     this.clearSelection();
     this.placingType = type;
     this.hoverTile = {
-      tx: Math.floor(this.camera.x / TILE_SIZE),
-      ty: Math.floor(this.camera.y / TILE_SIZE),
+      tx: Number.isInteger(targetTx) ? targetTx : Math.floor(this.camera.x / TILE_SIZE),
+      ty: Number.isInteger(targetTy) ? targetTy : Math.floor(this.camera.y / TILE_SIZE),
     };
     this.setCommandMode(COMMAND_MODES.BUILDING);
     sound.playSelect();
+    return true;
   }
 
   cancelPlacementOnly() {
@@ -754,6 +786,10 @@ export class CrownholdGame {
       this.setCommandMode(COMMAND_MODES.NORMAL);
       return;
     }
+    if (this.ui.contextMenu && this.ui.contextMenu.isOpen()) {
+      this.ui.closeContextMenu();
+      return;
+    }
     if (this.ui.activeSheet) {
       this.ui.closeSheet();
       return;
@@ -764,6 +800,8 @@ export class CrownholdGame {
   clearSelection() {
     this.selectedBuildingId = null;
     this.selectedWorkerId = null;
+    this.selectedDeposit = null;
+    if (this.ui) this.ui.closeContextMenu();
     for (let i = 0; i < this.units.length; i++) this.units[i].selected = false;
     for (let i = 0; i < this.workers.length; i++) this.workers[i].selected = false;
     this.ui.renderSelectionPanel();
@@ -773,6 +811,7 @@ export class CrownholdGame {
     const w = this.workers.find((o) => o.id === workerId);
     if (!w) return;
     this.selectedBuildingId = null;
+    this.selectedDeposit = null;
     this.selectedWorkerId = w.id;
     for (let i = 0; i < this.units.length; i++) this.units[i].selected = false;
     for (let i = 0; i < this.workers.length; i++) this.workers[i].selected = this.workers[i].id === w.id;
@@ -818,6 +857,35 @@ export class CrownholdGame {
     this.notify('No active construction or repair jobs.', 'warn', 1500);
   }
 
+  assignWorkerToBuild(workerId) {
+    const w = this.workers.find((o) => o.id === workerId);
+    if (!w) return;
+    const site = this.buildings.find((b) => !b.built && b.hp > 0);
+    if (!site) {
+      this.notify('No active construction site.', 'warn', 1400);
+      return;
+    }
+    assignWorkerToBuilding(this, w, site, 'build');
+    sound.playBuild();
+    this.uiDirty = true;
+    this.ui.syncAll();
+  }
+
+  assignWorkerToRepair(workerId) {
+    const w = this.workers.find((o) => o.id === workerId);
+    if (!w) return;
+    const damaged = this.buildings.find((b) => b.built && b.hp < b.maxHp);
+    if (!damaged) {
+      this.notify('All buildings intact.', 'info', 1400);
+      return;
+    }
+    damaged.repairRequested = true;
+    assignWorkerToBuilding(this, w, damaged, 'repair');
+    sound.playBuild();
+    this.uiDirty = true;
+    this.ui.syncAll();
+  }
+
   selectUnitsByFilter(predicate) {
     this.selectedBuildingId = null;
     this.selectedWorkerId = null;
@@ -850,9 +918,30 @@ export class CrownholdGame {
   stopSelectedSoldiers() {
     const sel = this.units.filter((u) => u.selected && u.hp > 0);
     if (sel.length === 0) return;
-    stopUnits(sel);
+    stopUnits(sel, this.world);
     sound.playSelect();
     this.notify(`${sel.length} soldier${sel.length === 1 ? '' : 's'} holding position.`, 'info', 1200);
+    this.uiDirty = true;
+  }
+
+  holdSelectedSoldiers() {
+    const sel = this.units.filter((u) => u.selected && u.hp > 0);
+    if (sel.length === 0) return;
+    stopUnits(sel, this.world);
+    for (let i = 0; i < sel.length; i++) {
+      sel[i].stance = 'hold';
+      sel[i].holdPosition = { x: sel[i].x, y: sel[i].y };
+    }
+    sound.playSelect();
+    this.uiDirty = true;
+  }
+
+  defendSelectedSoldiers() {
+    const sel = this.units.filter((u) => u.selected && u.hp > 0);
+    if (sel.length === 0) return;
+    CombatSystem.orderDefend(sel, this.world);
+    sound.playSelect();
+    this.notify(`${sel.length} soldier${sel.length === 1 ? '' : 's'} defending position.`, 'info', 1200);
     this.uiDirty = true;
   }
 
@@ -897,6 +986,7 @@ export class CrownholdGame {
       this.spendResources(def.cost);
       const b = createBuilding(this.placingType, tx, ty, false);
       this.buildings.push(b);
+      NavigationSystem.invalidate(this.world);
       const center = getBuildingCenter(b);
       spawnParticles(this.particles, center.x, center.y, 8, '#cbb185', 30, 0.4, 2);
       spawnRipple(this.ripples, center.x, center.y, '#8ef08e');
@@ -936,19 +1026,34 @@ export class CrownholdGame {
     }
 
     const selectedUnits = this.units.filter((u) => u.selected && u.hp > 0);
+    const selectedWorker = this.selectedWorkerId
+      ? this.workers.find((w) => w.id === this.selectedWorkerId)
+      : null;
     const tx = Math.floor(wx / TILE_SIZE);
     const ty = Math.floor(wy / TILE_SIZE);
     const tile = this.world.getTile(tx, ty);
 
-    // Explicit MOVE mode
+    // Explicit MOVE mode (supports BOTH soldiers and selected worker!)
     if (this.commandMode === COMMAND_MODES.MOVE) {
-      if (selectedUnits.length > 0 && tile !== TERRAIN.WATER) {
+      if (selectedWorker && tile !== TERRAIN.WATER) {
+        const res = TaskSystem.orderWorkerMove(this, selectedWorker, wx, wy);
+        if (res.ok) {
+          spawnRipple(this.ripples, res.goal.x, res.goal.y, res.snapped ? '#f2d06b' : '#8ef08e');
+          sound.playMove();
+          if (res.snapped) this.notify('Moved to nearest reachable ground.', 'info', 1400);
+        } else {
+          sound.playError();
+          this.notify(res.reason || 'Destination unreachable.', 'warn', 1500);
+        }
+        this.setCommandMode(COMMAND_MODES.NORMAL);
+        this.ui.renderSelectionPanel();
+      } else if (selectedUnits.length > 0 && tile !== TERRAIN.WATER) {
         assignFormationMove(selectedUnits, wx, wy, this.world, this.buildings);
         spawnRipple(this.ripples, wx, wy, '#8ef08e');
         sound.playMove();
         this.setCommandMode(COMMAND_MODES.NORMAL);
       } else {
-        this.notify('Tap passable land to move selected soldiers.', 'warn', 1400);
+        this.notify('Tap passable land to move.', 'warn', 1400);
       }
       return;
     }
@@ -957,11 +1062,7 @@ export class CrownholdGame {
     if (this.commandMode === COMMAND_MODES.ATTACK) {
       const enemy = findUnitAtWorld(this.units, wx, wy, 'enemy', 22);
       if (enemy && selectedUnits.length > 0) {
-        for (const u of selectedUnits) {
-          u.targetUnitId = enemy.id;
-          u.targetX = null;
-          u.targetY = null;
-        }
+        CombatSystem.orderAttackTarget(selectedUnits, enemy, this.world);
         spawnRipple(this.ripples, enemy.x, enemy.y - 4, '#ff7b6b');
         sound.playSword();
         this.setCommandMode(COMMAND_MODES.NORMAL);
@@ -975,14 +1076,25 @@ export class CrownholdGame {
       return;
     }
 
+    // Explicit PATROL mode
+    if (this.commandMode === COMMAND_MODES.PATROL) {
+      if (selectedUnits.length > 0 && tile !== TERRAIN.WATER) {
+        CombatSystem.orderPatrol(selectedUnits, wx, wy, this.world, this.buildings);
+        spawnRipple(this.ripples, wx, wy, '#f2d06b');
+        sound.playMove();
+        this.setCommandMode(COMMAND_MODES.NORMAL);
+      } else if (selectedUnits.length === 0) {
+        this.setCommandMode(COMMAND_MODES.NORMAL);
+      } else {
+        sound.playError();
+      }
+      return;
+    }
+
     // 2. If units selected and player taps an enemy unit -> Attack!
     const enemy = findUnitAtWorld(this.units, wx, wy, 'enemy', 18);
     if (enemy && selectedUnits.length > 0) {
-      for (const u of selectedUnits) {
-        u.targetUnitId = enemy.id;
-        u.targetX = null;
-        u.targetY = null;
-      }
+      CombatSystem.orderAttackTarget(selectedUnits, enemy, this.world);
       spawnRipple(this.ripples, enemy.x, enemy.y - 4, '#ff7b6b');
       sound.playSword();
       return;
@@ -993,6 +1105,7 @@ export class CrownholdGame {
     if (soldier) {
       this.selectedBuildingId = null;
       this.selectedWorkerId = null;
+      this.selectedDeposit = null;
       for (let i = 0; i < this.workers.length; i++) this.workers[i].selected = false;
       for (let i = 0; i < this.units.length; i++) {
         this.units[i].selected = this.units[i].id === soldier.id;
@@ -1007,6 +1120,7 @@ export class CrownholdGame {
     const worker = findWorkerAtWorld(this.workers, wx, wy, 15);
     if (worker) {
       this.selectedBuildingId = null;
+      this.selectedDeposit = null;
       this.selectedWorkerId = worker.id;
       for (let i = 0; i < this.units.length; i++) this.units[i].selected = false;
       for (let i = 0; i < this.workers.length; i++) {
@@ -1024,6 +1138,7 @@ export class CrownholdGame {
       for (let i = 0; i < this.units.length; i++) this.units[i].selected = false;
       for (let i = 0; i < this.workers.length; i++) this.workers[i].selected = false;
       this.selectedWorkerId = null;
+      this.selectedDeposit = null;
       this.selectedBuildingId = building.id;
       const c = getBuildingCenter(building);
       spawnRipple(this.ripples, c.x, c.y, '#f2d06b');
@@ -1032,38 +1147,50 @@ export class CrownholdGame {
       return;
     }
 
-    // 5. Tap a natural Tree, Stone, or Gold deposit (shows exact node type & finite reserve)
+    // 5. Tap a natural Tree, Stone, or Gold deposit (shows live selection panel with reserve & active workers)
     if (tile === TERRAIN.TREE || tile === TERRAIN.ROCK || tile === TERRAIN.GOLD) {
-      const info = this.world.getNodeInfo(tx, ty);
-      const reserve = info ? info.reserve : this.world.getDepositReserve(tx, ty);
-      const maxReserve = info ? info.maxReserve : reserve;
-      const nodeName = info ? info.name : tile === TERRAIN.TREE ? 'Tree' : tile === TERRAIN.GOLD ? 'Gold Vein' : 'Stone Deposit';
+      for (let i = 0; i < this.units.length; i++) this.units[i].selected = false;
+      for (let i = 0; i < this.workers.length; i++) this.workers[i].selected = false;
+      this.selectedBuildingId = null;
+      this.selectedWorkerId = null;
+      this.selectedDeposit = { tx, ty };
       const px = (tx + 0.5) * TILE_SIZE;
       const py = (ty + 0.5) * TILE_SIZE;
-      if (reserve <= 0) {
-        const depLabel = tile === TERRAIN.TREE ? 'Stump (depleted)' : tile === TERRAIN.GOLD ? 'Depleted Gold Vein' : 'Depleted Stone';
-        this.notify(depLabel, 'info', 1400);
-        return;
-      }
-      if (tile === TERRAIN.TREE) {
-        spawnPopup(this.popups, px, py - 12, `${reserve}/${maxReserve} wood`, '#e5c17d', 0.9);
-        this.notify(`${nodeName} (${reserve}/${maxReserve} wood left). Build a Woodcutter's Hut nearby.`, 'info', 2200);
-      } else if (tile === TERRAIN.ROCK) {
-        spawnPopup(this.popups, px, py - 12, `${reserve}/${maxReserve} stone`, '#ece0c7', 0.9);
-        this.notify(`${nodeName} (${reserve}/${maxReserve} stone left). Build a Stone Quarry nearby.`, 'info', 2200);
-      } else {
-        spawnPopup(this.popups, px, py - 12, `${reserve}/${maxReserve} gold`, '#f5d46e', 0.9);
-        this.notify(`${nodeName} (${reserve}/${maxReserve} gold left). Build a Gold Mine nearby.`, 'info', 2200);
-      }
+      spawnRipple(this.ripples, px, py, '#f2d06b');
       sound.playSelect();
+      this.ui.renderSelectionPanel();
       return;
     }
 
-    // 6. Tap empty land with soldiers selected -> Move in formation!
+    // 6. Tap empty land with worker selected -> Move worker there!
+    if (selectedWorker && tile !== TERRAIN.WATER) {
+      const res = TaskSystem.orderWorkerMove(this, selectedWorker, wx, wy);
+      if (res.ok) {
+        spawnRipple(this.ripples, res.goal.x, res.goal.y, res.snapped ? '#f2d06b' : '#8ef08e');
+        sound.playMove();
+        if (res.snapped) this.notify('Moved to nearest reachable ground.', 'info', 1400);
+      } else {
+        sound.playError();
+        this.notify(res.reason || 'Destination unreachable.', 'warn', 1500);
+      }
+      this.ui.renderSelectionPanel();
+      return;
+    }
+
+    // 7. Tap empty land with soldiers selected -> Move in formation!
     if (selectedUnits.length > 0 && tile !== TERRAIN.WATER) {
       assignFormationMove(selectedUnits, wx, wy, this.world, this.buildings);
       spawnRipple(this.ripples, wx, wy, '#8ef08e');
       sound.playMove();
+      return;
+    }
+
+    // Tap empty land with nothing selected -> Open contextual location action menu!
+    if (tile !== TERRAIN.WATER) {
+      this.clearSelection();
+      spawnRipple(this.ripples, (tx + 0.5) * TILE_SIZE, (ty + 0.5) * TILE_SIZE, '#f2d06b');
+      sound.playSelect();
+      this.ui.openContextMenu(tx, ty);
       return;
     }
 
@@ -1072,16 +1199,28 @@ export class CrownholdGame {
   }
 
   handleSecondaryAction(wx, wy) {
+    const selectedWorker = this.selectedWorkerId
+      ? this.workers.find((w) => w.id === this.selectedWorkerId)
+      : null;
+    if (selectedWorker) {
+      const res = TaskSystem.orderWorkerMove(this, selectedWorker, wx, wy);
+      if (res.ok) {
+        spawnRipple(this.ripples, res.goal.x, res.goal.y, res.snapped ? '#f2d06b' : '#8ef08e');
+        sound.playMove();
+      } else {
+        sound.playError();
+        this.notify(res.reason || 'Destination unreachable.', 'warn', 1400);
+      }
+      this.ui.renderSelectionPanel();
+      return;
+    }
+
     const selectedUnits = this.units.filter((u) => u.selected && u.hp > 0);
     if (selectedUnits.length === 0) return;
 
     const enemy = findUnitAtWorld(this.units, wx, wy, 'enemy', 18);
     if (enemy) {
-      for (const u of selectedUnits) {
-        u.targetUnitId = enemy.id;
-        u.targetX = null;
-        u.targetY = null;
-      }
+      CombatSystem.orderAttackTarget(selectedUnits, enemy, this.world);
       spawnRipple(this.ripples, enemy.x, enemy.y - 4, '#ff7b6b');
       sound.playSword();
       return;
@@ -1123,9 +1262,7 @@ export class CrownholdGame {
           best = e;
         }
       }
-      u.targetUnitId = best.id;
-      u.targetX = null;
-      u.targetY = null;
+      CombatSystem.orderAttackTarget([u], best, this.world);
     }
     sound.playHorn();
     this.ui.showToast('Charge!');
@@ -1250,10 +1387,12 @@ export class CrownholdGame {
       }
     }
     WorkplaceManager.clearBuildingWorkers(this, b.id);
+    ReservationSystem.releaseBuilding(this.world, b.id);
     const c = getBuildingCenter(b);
     spawnParticles(this.particles, c.x, c.y, 12, '#a19380', 40, 0.5, 2);
     spawnPopup(this.popups, c.x, c.y - 12, 'Removed', '#e5c17d', 0.8);
     this.buildings = remainingBuildings;
+    NavigationSystem.invalidate(this.world);
     this.selectedBuildingId = null;
     sound.playChop();
     this.ui.syncAll();
@@ -1309,11 +1448,38 @@ export class CrownholdGame {
     this.world.update(dt);
     updateBuildings(this, dt);
     if (this.economy) this.economy.update(this, dt);
-    const movementGrid = createMovementGrid(this.workers.concat(this.units));
-    updateWorkers(this, dt, movementGrid);
-    updateUnits(this, dt, movementGrid);
-    movementGrid.finish();
+    UnitManager.update(this, dt);
     updateEffects(this.particles, this.popups, this.ripples, dt, this.corpses);
+
+    // Update falling/tumbling building collapse rubble debris
+    if (this.collapses && this.collapses.length > 0) {
+      for (let i = this.collapses.length - 1; i >= 0; i--) {
+        const col = this.collapses[i];
+        col.life -= dt;
+        if (col.life <= 0) {
+          this.collapses.splice(i, 1);
+          continue;
+        }
+        for (let p = 0; p < col.pieces.length; p++) {
+          const pc = col.pieces[p];
+          if (pc.z > 0 || pc.vz > 0) {
+            pc.x += pc.vx * dt;
+            pc.y += pc.vy * dt;
+            pc.z += pc.vz * dt;
+            pc.vz -= 120 * dt;
+            pc.rot += pc.vrot * dt;
+            if (pc.z <= 0) {
+              pc.z = 0;
+              pc.vz *= -0.28;
+              pc.vx *= 0.45;
+              pc.vy *= 0.45;
+              pc.vrot *= 0.35;
+              if (Math.abs(pc.vz) < 8) pc.vz = 0;
+            }
+          }
+        }
+      }
+    }
 
     if (this.isTitleMode) return;
 
@@ -1378,7 +1544,7 @@ export class CrownholdGame {
       this.ui.syncResources();
       this.ui.syncWaveBanner();
       const hasSelection =
-        this.selectedBuildingId || this.selectedWorkerId || this.units.some((u) => u.selected);
+        this.selectedBuildingId || this.selectedWorkerId || this.selectedDeposit || this.units.some((u) => u.selected);
       if (wasDirty && hasSelection && !this.ui.activeSheet) {
         this.ui.renderSelectionPanel();
       } else if (!this.ui.activeSheet && this.commandMode === COMMAND_MODES.NORMAL && hasSelection) {

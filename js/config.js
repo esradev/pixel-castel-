@@ -145,6 +145,7 @@ export const COMMAND_MODES = {
   BUILDING: 'BUILDING',
   MOVE: 'MOVE',
   ATTACK: 'ATTACK',
+  PATROL: 'PATROL',
   REPAIR: 'REPAIR',
   SELECT: 'SELECT',
 };
@@ -412,9 +413,10 @@ export function getWorkerEfficiency(activeCount) {
 }
 
 export const CONSTRUCTION_STAGES = [
-  { max: 0.25, label: 'Foundation' },
-  { max: 0.50, label: 'Framework' },
-  { max: 0.78, label: 'Main Structure' },
+  { max: 0.20, label: 'Foundation' },
+  { max: 0.40, label: 'Frame' },
+  { max: 0.65, label: 'Walls' },
+  { max: 0.85, label: 'Roof' },
   { max: 1.0, label: 'Finishing' },
 ];
 

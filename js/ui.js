@@ -1,11 +1,12 @@
-// Crownhold — Modular Medieval RTS UI Orchestrator
-// Coordinates ResourceBar, BuildingMenu, SelectionPanel, ManagementPanels,
-// NotificationManager, CommandModeIndicator, SettingsPanel, and PauseMenu.
+// Crownhold — Contextual, Icon-First Medieval RTS UI Orchestrator
+// Coordinates minimal persistent HUD, ContextMenu, SelectionPanel, BuildingMenu,
+// ManagementPanels, NotificationManager, CommandModeIndicator, SettingsPanel, and PauseMenu.
 
-import { COMMAND_MODES, RAID_WAVES } from './config.js';
+import { COMMAND_MODES } from './config.js';
 import { ResourceBar } from './ui/ResourceBar.js';
 import { BuildingMenu } from './ui/BuildingMenu.js';
 import { SelectionPanel } from './ui/SelectionPanel.js';
+import { ContextMenu } from './ui/ContextMenu.js';
 import { ManagementPanels } from './ui/ManagementPanels.js';
 import {
   CommandModeIndicator,
@@ -24,7 +25,6 @@ export class UIController {
 
     this.el = {
       hudTop: document.getElementById('hud-top'),
-      hudBottom: document.getElementById('hud-bottom'),
       cameraControls: document.getElementById('camera-controls'),
       titleOverlay: document.getElementById('title-overlay'),
       raidBanner: document.getElementById('raid-banner'),
@@ -34,6 +34,7 @@ export class UIController {
       placementIcon: document.getElementById('placement-icon'),
       placementTitle: document.getElementById('placement-title'),
       placementHint: document.getElementById('placement-hint'),
+      contextMenu: document.getElementById('context-menu'),
       selectionPanel: document.getElementById('selection-panel'),
       bottomSheet: document.getElementById('bottom-sheet'),
       sheetTitle: document.getElementById('sheet-title'),
@@ -48,25 +49,11 @@ export class UIController {
       resStone: document.getElementById('res-stone'),
       resFood: document.getElementById('res-food'),
       resGold: document.getElementById('res-gold'),
-      rateWood: document.getElementById('rate-wood'),
-      rateStone: document.getElementById('rate-stone'),
-      rateFood: document.getElementById('rate-food'),
-      rateGold: document.getElementById('rate-gold'),
       resPop: document.getElementById('res-pop'),
-      resWorkers: document.getElementById('res-workers'),
-      resMilitary: document.getElementById('res-military'),
-      resDetails: document.getElementById('res-details'),
-      hudWave: document.getElementById('hud-wave'),
       btnSpeed: document.getElementById('btn-speed'),
-      btnMute: document.getElementById('btn-mute'),
       btnPause: document.getElementById('btn-pause'),
-      btnResExpand: document.getElementById('btn-res-expand'),
-      tabBuild: document.getElementById('tab-build'),
-      tabArmy: document.getElementById('tab-army'),
-      tabWorkers: document.getElementById('tab-workers'),
-      tabKingdom: document.getElementById('tab-kingdom'),
-      tabMap: document.getElementById('tab-map'),
-      tabSettings: document.getElementById('tab-settings'),
+      btnQuickBuild: document.getElementById('btn-quick-build'),
+      btnQuickMap: document.getElementById('btn-quick-map'),
     };
 
     // Component instances
@@ -75,18 +62,12 @@ export class UIController {
       resStone: this.el.resStone,
       resFood: this.el.resFood,
       resGold: this.el.resGold,
-      rateWood: this.el.rateWood,
-      rateStone: this.el.rateStone,
-      rateFood: this.el.rateFood,
-      rateGold: this.el.rateGold,
       resPop: this.el.resPop,
-      resWorkers: this.el.resWorkers,
-      resMilitary: this.el.resMilitary,
-      resDetails: this.el.resDetails,
       btnSpeed: this.el.btnSpeed,
     });
     this.buildingMenu = new BuildingMenu(game, sprites);
     this.selectionPanel = new SelectionPanel(game, sprites, this.el.selectionPanel);
+    this.contextMenu = new ContextMenu(game, sprites, this.el.contextMenu);
     this.managementPanels = new ManagementPanels(game, sprites);
     this.notifications = new NotificationManager(this.el.notifStack);
     this.commandModeIndicator = new CommandModeIndicator(game, sprites, {
@@ -124,12 +105,11 @@ export class UIController {
   }
 
   updateTopButtons() {
-    this.el.btnMute.innerHTML = `<img class="pixel-img" src="${
-      this.game.soundMuted ? this.sprites.icons.soundOff : this.sprites.icons.soundOn
-    }" alt="" />`;
-    this.el.btnPause.innerHTML = `<img class="pixel-img" src="${
-      this.game.state === 'PAUSED' ? this.sprites.icons.play : this.sprites.icons.pause
-    }" alt="" />`;
+    if (this.el.btnPause) {
+      this.el.btnPause.innerHTML = `<img class="pixel-img" src="${
+        this.game.state === 'PAUSED' ? this.sprites.icons.play : this.sprites.icons.pause
+      }" alt="" />`;
+    }
     if (this.el.btnSpeed) {
       this.el.btnSpeed.textContent = `${this.game.gameSpeed}x`;
       this.el.btnSpeed.classList.toggle('is-fast', this.game.gameSpeed > 1);
@@ -145,44 +125,41 @@ export class UIController {
       const info = getInfoDetails(button.dataset.infoKind, button.dataset.infoId);
       if (info) this.infoModal.show(info);
     }, true);
-    this.el.btnSpeed.addEventListener('click', () => this.game.cycleGameSpeed());
-    this.el.btnMute.addEventListener('click', () => this.game.toggleMute());
-    this.el.btnPause.addEventListener('click', () => this.game.togglePause());
-    if (this.el.btnResExpand) {
-      this.el.btnResExpand.addEventListener('click', () => this.resourceBar.toggleExpand());
-    }
+
+    if (this.el.btnSpeed) this.el.btnSpeed.addEventListener('click', () => this.game.cycleGameSpeed());
+    if (this.el.btnPause) this.el.btnPause.addEventListener('click', () => this.game.togglePause());
+
     document.querySelectorAll('.res-item[data-res]').forEach((item) => {
       item.addEventListener('click', () => this.toggleSheet('kingdom'));
     });
 
-    document.getElementById('btn-zoom-in').addEventListener('click', () => {
-      this.game.setZoom(this.game.camera.zoom * 1.22);
-    });
-    document.getElementById('btn-zoom-out').addEventListener('click', () => {
-      this.game.setZoom(this.game.camera.zoom * 0.82);
-    });
-    document.getElementById('btn-center-keep').addEventListener('click', () => {
-      this.game.centerOnKeep();
-    });
-    document.getElementById('btn-cancel-place').addEventListener('click', () => {
-      this.game.cancelAction();
-    });
-    document.getElementById('btn-close-sheet').addEventListener('click', () => {
-      this.closeSheet();
-    });
+    if (this.el.btnQuickBuild) {
+      this.el.btnQuickBuild.addEventListener('click', () => this.toggleSheet('build'));
+    }
+    if (this.el.btnQuickMap) {
+      this.el.btnQuickMap.addEventListener('click', () => this.toggleSheet('map'));
+    }
 
-    this.el.tabBuild.addEventListener('click', () => this.toggleSheet('build'));
-    this.el.tabArmy.addEventListener('click', () => this.toggleSheet('army'));
-    this.el.tabWorkers.addEventListener('click', () => this.toggleSheet('workers'));
-    this.el.tabKingdom.addEventListener('click', () => this.toggleSheet('kingdom'));
-    this.el.tabMap.addEventListener('click', () => this.toggleSheet('map'));
-    this.el.tabSettings.addEventListener('click', () => this.toggleSheet('settings'));
+    const zoomIn = document.getElementById('btn-zoom-in');
+    const zoomOut = document.getElementById('btn-zoom-out');
+    const centerKeep = document.getElementById('btn-center-keep');
+    const cancelPlace = document.getElementById('btn-cancel-place');
+    const closeSheet = document.getElementById('btn-close-sheet');
+
+    if (zoomIn) zoomIn.addEventListener('click', () => this.game.setZoom(this.game.camera.zoom * 1.22));
+    if (zoomOut) zoomOut.addEventListener('click', () => this.game.setZoom(this.game.camera.zoom * 0.82));
+    if (centerKeep) centerKeep.addEventListener('click', () => this.game.centerOnKeep());
+    if (cancelPlace) cancelPlace.addEventListener('click', () => this.game.cancelAction());
+    if (closeSheet) closeSheet.addEventListener('click', () => this.closeSheet());
+
+    window.addEventListener('resize', () => {
+      this.contextMenu.refreshPosition();
+    });
   }
 
   showPlayingHUD() {
     this.welcomeScreen.hide();
     this.el.hudTop.classList.remove('is-hidden');
-    this.el.hudBottom.classList.remove('is-hidden');
     this.el.cameraControls.classList.remove('is-hidden');
     this.el.raidBanner.classList.remove('is-hidden');
     this.syncAll();
@@ -191,12 +168,12 @@ export class UIController {
   showTitleScreen() {
     this.welcomeScreen.show();
     this.el.hudTop.classList.add('is-hidden');
-    this.el.hudBottom.classList.add('is-hidden');
     this.el.cameraControls.classList.add('is-hidden');
     this.el.raidBanner.classList.add('is-hidden');
     this.el.selectionPanel.classList.add('is-hidden');
     this.el.placementBar.classList.add('is-hidden');
     this.el.bottomSheet.classList.add('is-hidden');
+    this.contextMenu.close();
     this.notifications.clear();
   }
 
@@ -208,8 +185,18 @@ export class UIController {
     this.resourceBar.flash(res, type);
   }
 
+  openContextMenu(tx, ty) {
+    this.closeSheet();
+    this.contextMenu.open(tx, ty);
+  }
+
+  closeContextMenu() {
+    this.contextMenu.close();
+  }
+
   toggleSheet(tab) {
     this.game.unlockAudio();
+    this.contextMenu.close();
     if (this.activeSheet === tab) {
       this.closeSheet();
       return;
@@ -233,12 +220,12 @@ export class UIController {
   }
 
   updateDockTabs() {
-    this.el.tabBuild.classList.toggle('is-active', this.activeSheet === 'build');
-    this.el.tabArmy.classList.toggle('is-active', this.activeSheet === 'army');
-    this.el.tabWorkers.classList.toggle('is-active', this.activeSheet === 'workers');
-    this.el.tabKingdom.classList.toggle('is-active', this.activeSheet === 'kingdom');
-    this.el.tabMap.classList.toggle('is-active', this.activeSheet === 'map');
-    this.el.tabSettings.classList.toggle('is-active', this.activeSheet === 'settings');
+    if (this.el.btnQuickBuild) {
+      this.el.btnQuickBuild.classList.toggle('is-active', this.activeSheet === 'build');
+    }
+    if (this.el.btnQuickMap) {
+      this.el.btnQuickMap.classList.toggle('is-active', this.activeSheet === 'map');
+    }
   }
 
   renderSheetContent() {
@@ -248,23 +235,23 @@ export class UIController {
 
     switch (this.activeSheet) {
       case 'build':
-        this.el.sheetTitle.textContent = 'Build Structures';
+        this.el.sheetTitle.textContent = 'Build';
         this.buildingMenu.render(this.el.sheetBody, rerender);
         break;
       case 'army':
-        this.el.sheetTitle.textContent = 'Royal Army';
+        this.el.sheetTitle.textContent = 'Army';
         this.managementPanels.renderArmy(this.el.sheetBody, close, rerender);
         break;
       case 'workers':
-        this.el.sheetTitle.textContent = 'Workers Guild';
+        this.el.sheetTitle.textContent = 'Workers';
         this.managementPanels.renderWorkers(this.el.sheetBody, close, rerender);
         break;
       case 'kingdom':
-        this.el.sheetTitle.textContent = 'Kingdom Economy';
+        this.el.sheetTitle.textContent = 'Economy';
         this.managementPanels.renderKingdom(this.el.sheetBody, close, rerender);
         break;
       case 'map':
-        this.el.sheetTitle.textContent = 'Valley Map';
+        this.el.sheetTitle.textContent = 'Map';
         this.managementPanels.renderMap(this.el.sheetBody, close);
         break;
       case 'settings':
@@ -283,7 +270,6 @@ export class UIController {
     this.commandModeIndicator.render();
   }
 
-  // Backward-compatibility alias
   renderPlacementBar() {
     this.renderCommandModeBar();
   }
@@ -305,27 +291,28 @@ export class UIController {
 
   syncResources() {
     this.resourceBar.sync();
+    if (this.contextMenu.isOpen()) {
+      this.contextMenu.render();
+    }
   }
 
   syncWaveBanner() {
     const g = this.game;
-    const totalWaves = RAID_WAVES.length;
-    this.el.hudWave.textContent = g.endlessMode ? `W${g.waveNumber}` : `W${Math.min(g.waveNumber, totalWaves)}/${totalWaves}`;
-
     const enemiesAlive = g.units.filter((u) => u.team === 'enemy' && u.hp > 0).length;
     if (enemiesAlive > 0) {
       this.el.raidBanner.classList.add('is-active');
-      this.el.raidBannerText.textContent = `Under Attack · ${enemiesAlive} Raider${enemiesAlive === 1 ? '' : 's'}`;
+      this.el.raidBannerText.textContent = `${enemiesAlive}`;
     } else if (g.waveTimer > 0) {
       this.el.raidBanner.classList.remove('is-active');
-      this.el.raidBannerText.textContent = `Next Raid: ${Math.ceil(g.waveTimer)}s`;
+      this.el.raidBannerText.textContent = `${Math.ceil(g.waveTimer)}s`;
     } else {
       this.el.raidBanner.classList.remove('is-active');
-      this.el.raidBannerText.textContent = 'Valley Peaceful';
+      this.el.raidBannerText.textContent = `W${g.waveNumber}`;
     }
   }
 
   showModal(type) {
+    this.contextMenu.close();
     this.pauseMenu.show(type);
   }
 

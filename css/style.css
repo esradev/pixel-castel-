@@ -2891,3 +2891,648 @@ body.hide-hints .sheet-note {
   background: rgba(34, 21, 13, 0.55);
   border: 1px dashed var(--bronze-dark);
 }
+
+/* ============================================================
+   Contextual, Icon-First RTS Controller Redesign
+   ============================================================ */
+
+/* Minimal buttonized top HUD resource chips */
+button.res-item {
+  font-family: var(--font-ui);
+  cursor: pointer;
+  min-height: 32px;
+  padding: 3px 8px 3px 5px;
+  gap: 5px;
+  appearance: none;
+}
+
+button.res-item:hover {
+  border-color: var(--gold);
+}
+
+button.res-item:active {
+  transform: translateY(1px);
+}
+
+/* Compact icon + number raid indicator */
+.raid-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  top: calc(50px + var(--safe-top));
+}
+
+.raid-icon {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+/* Minimal icon-only corner controls (replaces permanent 6-button bottom dock) */
+.camera-controls {
+  right: 10px;
+  bottom: calc(12px + var(--safe-bottom));
+  gap: 6px;
+}
+
+.cam-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 3px;
+}
+
+.cam-btn.is-active {
+  background: linear-gradient(180deg, #c69a44 0%, #8e6626 100%);
+  border-color: var(--gold-bright);
+  color: #21150d;
+}
+
+/* No permanent bottom dock -> selection panel & command bar sit cleanly at bottom */
+.selection-panel,
+.placement-bar,
+.bottom-sheet {
+  bottom: calc(12px + var(--safe-bottom));
+}
+
+.placement-bar {
+  max-width: 360px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(360px, calc(100vw - 116px));
+  padding: 6px 10px;
+}
+
+.placement-bar[data-mode="PATROL"] {
+  border-color: #f0ca5c;
+}
+
+.game-canvas.is-command-patrol {
+  cursor: crosshair;
+}
+
+.placement-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.placement-chips .cost-chip {
+  color: var(--parchment);
+}
+
+.placement-chips .cost-chip.is-short {
+  color: #ff9c8a;
+}
+
+/* Icon-only close/cancel button */
+.ctx-close-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #4b3120 0%, #2f1e13 100%);
+  border: 2px solid var(--bronze);
+  color: var(--parchment);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ctx-close-btn.is-cancel {
+  background: linear-gradient(180deg, #98362b 0%, #682019 100%);
+  border-color: #e0826c;
+}
+
+.ctx-close-btn:active {
+  transform: translateY(1px);
+}
+
+.ctx-close-btn img {
+  width: 18px;
+  height: 18px;
+}
+
+/* Contextual Location Action Menu */
+.context-menu {
+  position: fixed;
+  z-index: 33;
+  width: min(344px, calc(100vw - 20px));
+  max-height: min(64dvh, 430px);
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 224, 170, 0.025) 0px,
+      rgba(255, 224, 170, 0.025) 2px,
+      transparent 2px,
+      transparent 14px
+    ),
+    linear-gradient(180deg, rgba(64, 42, 27, 0.97) 0%, rgba(36, 23, 15, 0.98) 100%);
+  border: 3px solid var(--gold);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 240, 195, 0.28),
+    0 6px 0 rgba(12, 7, 4, 0.82);
+  animation: ctxPop 140ms ease-out;
+  pointer-events: auto;
+}
+
+@keyframes ctxPop {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.ctx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--bronze-dark);
+}
+
+.ctx-env-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ctx-env-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  background: rgba(24, 15, 9, 0.72);
+  border: 2px solid var(--bronze);
+  color: var(--gold-bright);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.ctx-env-badge img {
+  width: 18px;
+  height: 18px;
+}
+
+.ctx-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.ctx-card {
+  position: relative;
+  background: linear-gradient(180deg, #ebd9b5 0%, #d4ba88 100%);
+  border: 2px solid var(--bronze-dark);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 226, 0.6),
+    0 2px 0 #140b06;
+}
+
+.ctx-card.is-disabled {
+  opacity: 0.72;
+  filter: saturate(0.58);
+}
+
+.ctx-card-btn {
+  width: 100%;
+  min-height: 92px;
+  padding: 6px 5px 5px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: transparent;
+  border: 0;
+  color: var(--ink-dark);
+  cursor: pointer;
+  text-align: center;
+}
+
+.ctx-card-btn:active {
+  transform: translateY(1px);
+}
+
+.ctx-card-art {
+  width: 44px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #c7ad7c;
+  border: 2px solid #96723e;
+}
+
+.ctx-card-art img {
+  width: 30px;
+  height: 30px;
+}
+
+.ctx-card-title {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink-dark);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 15px;
+}
+
+.ctx-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #4f351f;
+}
+
+.ctx-meta-chip img {
+  width: 12px;
+  height: 12px;
+}
+
+.ctx-cost-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px 4px;
+  margin-top: auto;
+  padding-top: 2px;
+  border-top: 1px solid rgba(90, 66, 44, 0.28);
+  width: 100%;
+}
+
+.ctx-state-dot {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #23150d;
+  border: 1px solid #120904;
+  border-radius: 50%;
+}
+
+.ctx-state-dot.is-ok {
+  background: #2f5e27;
+}
+
+.ctx-state-dot.is-short {
+  background: #7c261f;
+}
+
+.ctx-state-dot img {
+  width: 12px;
+  height: 12px;
+}
+
+.ctx-info-btn {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  z-index: 2;
+}
+
+/* Mobile bottom-anchored fallback for contextual location menu */
+@media (max-width: 679px) {
+  .context-menu {
+    left: 8px;
+    right: 60px;
+    bottom: calc(10px + var(--safe-bottom));
+    top: auto;
+    width: auto;
+    max-height: 44dvh;
+  }
+
+  .ctx-grid {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    padding-bottom: 4px;
+  }
+
+  .ctx-card {
+    flex: 0 0 96px;
+    scroll-snap-align: start;
+  }
+}
+
+/* Icon-First Selection Panel Action Buttons */
+.selection-panel {
+  left: 10px;
+  right: 62px;
+  max-width: 520px;
+  padding: 9px 10px;
+  animation: ctxPop 120ms ease-out;
+}
+
+.sel-portrait {
+  position: relative;
+}
+
+.sel-portrait-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 20px;
+  height: 20px;
+  padding: 1px;
+  background: #23150d;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+}
+
+.sel-close-icon {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  margin-left: 2px;
+}
+
+.sel-close-icon img {
+  width: 14px;
+  height: 14px;
+}
+
+.sel-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.sel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sel-icon-btn {
+  flex: 1 1 58px;
+  min-width: 56px;
+  min-height: 46px;
+  padding: 4px 6px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: linear-gradient(180deg, #5c3e29 0%, #3d281a 100%);
+  border: 2px solid var(--bronze);
+  box-shadow:
+    inset 0 1px 0 rgba(236, 208, 130, 0.25),
+    0 2px 0 #150c07;
+  color: var(--parchment);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sel-icon-btn:active {
+  transform: translateY(1px);
+}
+
+.sel-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sel-icon-btn.is-royal {
+  background: linear-gradient(180deg, #3a73ad 0%, #244b74 100%);
+  border-color: #7eb0e0;
+  color: #f0f7ff;
+}
+
+.sel-icon-btn.is-danger {
+  background: linear-gradient(180deg, #98362b 0%, #682019 100%);
+  border-color: #d07862;
+  color: #fcece5;
+}
+
+.sel-icon-btn.is-active {
+  background: linear-gradient(180deg, #c69a44 0%, #8e6626 100%);
+  border-color: var(--gold-bright);
+  color: #21150d;
+}
+
+.sel-icon-btn img {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.sel-cost-mini {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.sel-cost-mini .cost-chip {
+  color: #f5e6c5;
+  font-size: 9px;
+}
+
+.sel-cost-mini .cost-chip.is-short {
+  color: #ff9c8a;
+}
+
+.sel-cost-mini img {
+  width: 11px;
+  height: 11px;
+}
+
+.recruit-wrap {
+  position: relative;
+  flex: 1 1 68px;
+  min-width: 66px;
+}
+
+.recruit-wrap .sel-icon-btn {
+  width: 100%;
+}
+
+.recruit-info {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+
+.wp-slot-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.wp-slot-dot {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(58, 39, 25, 0.2);
+  border: 2px dashed rgba(90, 66, 44, 0.55);
+  opacity: 0.45;
+}
+
+.wp-slot-dot.is-filled {
+  background: rgba(255, 248, 226, 0.72);
+  border: 2px solid #96723e;
+  opacity: 1;
+}
+
+.wp-slot-dot img {
+  width: 16px;
+  height: 16px;
+}
+
+.econ-warn-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.econ-warn-bar img {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.worker-chip.is-muted {
+  opacity: 0.6;
+}
+
+.mini-gold {
+  width: 11px !important;
+  height: 11px !important;
+}
+
+/* InfoModal icon & cost chip layout */
+.info-cost-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.info-cost-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: rgba(255, 248, 226, 0.68);
+  border: 2px solid #96723e;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-dark);
+}
+
+.info-cost-chip img {
+  width: 16px;
+  height: 16px;
+}
+
+.info-stat-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.info-stat-icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* Visual BuildingMenu card polish */
+.build-card-top .ctx-state-dot {
+  top: 4px;
+  left: 4px;
+}
+
+.build-card .build-card-name {
+  text-align: center;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.build-card .cost-row {
+  justify-content: center;
+}
+
+@media (min-width: 720px) {
+  .camera-controls {
+    right: 16px;
+    bottom: 16px;
+  }
+  .selection-panel {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(520px, calc(100vw - 130px));
+  }
+  .bottom-sheet {
+    bottom: 14px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .selection-panel,
+  .placement-bar,
+  .bottom-sheet {
+    bottom: calc(8px + var(--safe-bottom));
+  }
+  .camera-controls {
+    bottom: calc(8px + var(--safe-bottom));
+  }
+  .sel-icon-btn {
+    min-height: 40px;
+  }
+}
+

@@ -526,6 +526,7 @@ export class WorldMap {
       const b = buildings[i];
       if (b.hp <= 0) continue;
       if (b.type === 'gate' && b.gateOpen) continue;
+      if (b.type === 'farm') continue;
       if (tx >= b.tx && tx < b.tx + b.width && ty >= b.ty && ty < b.ty + b.height) {
         return true;
       }

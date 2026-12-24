@@ -4,6 +4,8 @@ import { BUILDING_DEFS, CONSTRUCTION_STAGES, TILE_SIZE, UNIT_DEFS, WORKER_CONFIG
 import { spawnArrow, spawnParticles, spawnPopup, spawnSmoke } from './entities.js';
 import { countWorkersOnBuilding, createWorker, releaseWorkerTask } from './workers.js';
 import { WorkplaceManager } from './economy.js';
+import { CollisionSystem, NavigationSystem } from './sim/core.js';
+import { ReservationSystem } from './sim/interactions.js';
 import { sound } from './audio.js';
 
 let nextBuildingId = 1;
@@ -53,7 +55,7 @@ export function getConstructionStage(b) {
       return { index: i, label: CONSTRUCTION_STAGES[i].label, pct: Math.round(ratio * 100) };
     }
   }
-  return { index: 3, label: 'Finishing', pct: 100 };
+  return { index: Math.max(0, CONSTRUCTION_STAGES.length - 1), label: 'Finishing', pct: 100 };
 }
 
 export function computeRepairCost(b) {
@@ -138,15 +140,51 @@ export function updateBuildings(game, dt) {
     if (b.hp <= 0) {
       const c = getBuildingCenter(b);
       spawnParticles(particles, c.x, c.y, 18, '#a19380', 48, 0.7, 3);
-      spawnParticles(particles, c.x, c.y, 10, '#765031', 38, 0.6, 2);
+      spawnParticles(particles, c.x, c.y, 12, '#765031', 40, 0.65, 2);
+      spawnSmoke(particles, c.x - 8, c.y - 4);
+      spawnSmoke(particles, c.x + 8, c.y - 6);
+      if (game.collapses) {
+        const pieces = [];
+        const pieceCount = b.width >= 3 ? 22 : b.width >= 2 ? 15 : 10;
+        for (let p = 0; p < pieceCount; p++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 12 + Math.random() * 34;
+          const kind = p % 3 === 0 ? 'stone' : p % 3 === 1 ? 'wood' : 'roof';
+          pieces.push({
+            x: c.x + (Math.random() - 0.5) * b.width * TILE_SIZE * 0.7,
+            y: c.y + (Math.random() - 0.5) * b.height * TILE_SIZE * 0.55 - 8,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed * 0.5 - (18 + Math.random() * 28),
+            z: 4 + Math.random() * 14,
+            vz: 24 + Math.random() * 34,
+            w: kind === 'wood' ? 5 + Math.floor(Math.random() * 4) : 3 + Math.floor(Math.random() * 4),
+            h: kind === 'wood' ? 2 : 3 + Math.floor(Math.random() * 2),
+            kind,
+            rot: (Math.random() - 0.5) * 0.4,
+            vrot: (Math.random() - 0.5) * 3.5,
+          });
+        }
+        game.collapses.push({
+          type: b.type,
+          x: c.x,
+          y: c.y,
+          w: b.width * TILE_SIZE,
+          h: b.height * TILE_SIZE,
+          life: 2.6,
+          maxLife: 2.6,
+          pieces,
+        });
+      }
       if (game.workers) {
         for (let w = 0; w < game.workers.length; w++) {
-          if (game.workers[w].taskBuildingId === b.id) releaseWorkerTask(game.workers[w]);
+          if (game.workers[w].taskBuildingId === b.id) releaseWorkerTask(game.workers[w], game.world);
         }
         WorkplaceManager.clearBuildingWorkers(game, b.id);
       }
+      ReservationSystem.releaseBuilding(game.world, b.id);
       if (game.selectedBuildingId === b.id) game.selectedBuildingId = null;
       buildings.splice(i, 1);
+      NavigationSystem.invalidate(game.world);
       continue;
     }
 
@@ -178,6 +216,8 @@ export function updateBuildings(game, dt) {
       if (b.buildProgress >= b.buildTime) {
         b.built = true;
         b.hp = def.maxHp;
+        ReservationSystem.releaseBuilding(game.world, b.id);
+        NavigationSystem.invalidate(game.world);
         spawnParticles(particles, center.x, center.y, 14, '#ecd082', 38, 0.55, 2);
         spawnPopup(popups, center.x, center.y - 18, `${b.name} complete!`, '#f5dc8c', 1.15);
         sound.playBuildComplete();
@@ -270,10 +310,11 @@ export function updateBuildings(game, dt) {
       if (b.trainProgress >= WORKER_CONFIG.trainTime) {
         b.trainProgress = 0;
         b.trainQueue.shift();
-        const spawnX = center.x + (Math.random() - 0.5) * 20;
-        const spawnY = (b.ty + b.height) * TILE_SIZE + 12;
-        game.workers.push(createWorker(spawnX, spawnY));
-        spawnPopup(popups, spawnX, spawnY - 18, 'Worker ready!', '#f2d98a', 1.0);
+        const rawX = center.x + (Math.random() - 0.5) * 20;
+        const rawY = (b.ty + b.height) * TILE_SIZE + 12;
+        const safePt = CollisionSystem.findNearestFreePoint(game.world, buildings, rawX, rawY, 5, 72) || { x: rawX, y: rawY };
+        game.workers.push(createWorker(safePt.x, safePt.y));
+        spawnPopup(popups, safePt.x, safePt.y - 18, 'Worker ready!', '#f2d98a', 1.0);
         sound.playTrain();
         if (game.notify) game.notify('New worker recruited at Keep!', 'good', 1900);
         game.uiDirty = true;
@@ -288,10 +329,11 @@ export function updateBuildings(game, dt) {
       if (b.trainProgress >= uDef.trainTime) {
         b.trainProgress = 0;
         b.trainQueue.shift();
-        const spawnX = center.x + (Math.random() - 0.5) * 18;
-        const spawnY = (b.ty + b.height) * TILE_SIZE + 12;
-        game.spawnPlayerUnit(nextType, spawnX, spawnY);
-        spawnPopup(popups, spawnX, spawnY - 18, `${uDef.name} ready!`, '#a8d5ff', 1.0);
+        const rawX = center.x + (Math.random() - 0.5) * 18;
+        const rawY = (b.ty + b.height) * TILE_SIZE + 12;
+        const safePt = CollisionSystem.findNearestFreePoint(game.world, buildings, rawX, rawY, 5, 72) || { x: rawX, y: rawY };
+        game.spawnPlayerUnit(nextType, safePt.x, safePt.y);
+        spawnPopup(popups, safePt.x, safePt.y - 18, `${uDef.name} ready!`, '#a8d5ff', 1.0);
         sound.playTrain();
         if (game.notify) game.notify(`${uDef.name} recruited!`, 'good', 1800);
         game.uiDirty = true;

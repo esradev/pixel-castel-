@@ -1,6 +1,6 @@
-// Crownhold — Context-Sensitive SelectionPanel Component
-// Renders specialized panels for Keep, House, Farm, Barracks, Watchtower, Wall,
-// Construction Sites, Workers, and Soldiers.
+// Crownhold — Contextual, Icon-First SelectionPanel Component
+// Playable without reading: large pixel-art icons, progress/storage bars, state symbols,
+// and only the actions each selected entity truly supports.
 
 import {
   BUILDING_DEFS,
@@ -12,6 +12,7 @@ import {
 import { computePopulationCap, computeRepairCost, getConstructionStage } from '../buildings.js';
 import { countWorkersOnBuilding, getWorkerStatusInfo, getWorkerSummary } from '../workers.js';
 import { getSoldierStatus } from '../soldiers.js';
+import { WORKER_STATE } from '../sim/simulation.js';
 import {
   PRODUCTION_TABLES,
   StorageManager,
@@ -21,6 +22,30 @@ import {
   TradingManager,
   WorkplaceManager,
 } from '../economy.js';
+import { renderCostChips } from './ResourceBar.js';
+
+function getWorkerTaskIconKey(w, buildings) {
+  if (w.carrying && w.carrying.amount > 0) return 'box';
+  if (w.state === WORKER_STATE.CONSTRUCTING || w.taskPhase === 'build') return 'hammer';
+  if (w.state === WORKER_STATE.REPAIRING || w.taskPhase === 'repair') return 'repair';
+  if (w.state === WORKER_STATE.TRANSPORTING) return 'box';
+  if (w.state === WORKER_STATE.RETURNING) return 'returnHome';
+  if (w.workplaceId) {
+    const wp = buildings.find((b) => b.id === w.workplaceId);
+    if (wp) {
+      if (wp.type === 'woodcutter') return 'axe';
+      if (wp.type === 'quarry' || wp.type === 'gold_mine') return 'pickaxe';
+      if (wp.type === 'farm') return 'wheat';
+    }
+  }
+  if (w.state === WORKER_STATE.GATHERING) {
+    if (w.targetResource === 'wood') return 'axe';
+    if (w.targetResource === 'stone' || w.targetResource === 'gold') return 'pickaxe';
+    if (w.targetResource === 'food') return 'wheat';
+  }
+  if (w.state === WORKER_STATE.MOVING) return 'move';
+  return 'worker';
+}
 
 export class SelectionPanel {
   constructor(game, sprites, el) {
@@ -55,6 +80,10 @@ export class SelectionPanel {
       this.renderWorker(selectedW);
       return;
     }
+    if (g.selectedDeposit) {
+      this.renderDeposit(g.selectedDeposit);
+      return;
+    }
     if (selectedUnits.length > 0) {
       this.renderSoldiers(selectedUnits);
       return;
@@ -62,15 +91,80 @@ export class SelectionPanel {
     this.hide();
   }
 
+  renderHeader(iconSrc, name, extraBadgeHtml, barHtml, infoAttrs = '') {
+    const ic = this.sprites.icons;
+    return `
+      <div class="sel-top">
+        <div class="sel-portrait"><img class="pixel-img" src="${iconSrc}" alt="${name}" />${extraBadgeHtml || ''}</div>
+        <div class="sel-meta">
+          <div class="sel-title-row">
+            <h3 class="sel-name">${name}</h3>
+            ${infoAttrs ? `<button type="button" class="item-info-button sel-info-button" ${infoAttrs} aria-label="${name}">!</button>` : ''}
+            <button type="button" class="ctx-close-btn sel-close-icon" id="sel-close" aria-label="Close">
+              <img class="pixel-img" src="${ic.close}" alt="" />
+            </button>
+          </div>
+          ${barHtml || ''}
+        </div>
+      </div>
+    `;
+  }
+
+  actionBtn(id, iconKey, label, cls = '', disabled = false) {
+    const ic = this.sprites.icons;
+    return `
+      <button type="button" class="sel-icon-btn ${cls}" id="${id}" ${disabled ? 'disabled' : ''} aria-label="${label}" title="${label}">
+        <img class="pixel-img" src="${ic[iconKey] || ic.worker}" alt="" />
+        <span>${label}</span>
+      </button>
+    `;
+  }
+
+  renderDeposit(dep) {
+    const g = this.game;
+    const info = g.world.getNodeInfo(dep.tx, dep.ty);
+    if (!info) {
+      this.hide();
+      return;
+    }
+    const ic = this.sprites.icons;
+    const pct = info.maxReserve > 0 ? Math.round((info.reserve / info.maxReserve) * 100) : 0;
+    const gatherers = g.workers.filter(
+      (w) => w.targetDeposit && w.targetDeposit.tx === dep.tx && w.targetDeposit.ty === dep.ty
+    );
+    const resIconKey = info.resource === 'wood' ? 'tree' : info.resource === 'stone' ? 'depositStone' : 'depositGold';
+    const condIcon = info.reserve > 0 ? ic.check : ic.blocked;
+    const gatherHtml = gatherers.length > 0
+      ? gatherers.map(() => `<span class="worker-chip"><img class="pixel-img" src="${ic.worker}" alt="" /></span>`).join('')
+      : `<span class="worker-chip is-muted"><img class="pixel-img" src="${ic.worker}" alt="" />0</span>`;
+
+    const barHtml = `
+      <div class="hp-bar-wrap">
+        <div class="hp-bar-fill ${pct < 25 ? 'is-low' : pct < 55 ? 'is-mid' : ''}" style="width:${pct}%"></div>
+        <span class="hp-bar-label">${info.reserve} / ${info.maxReserve}</span>
+      </div>
+    `;
+
+    this.el.innerHTML = `
+      ${this.renderHeader(ic[resIconKey] || ic[info.resource], info.name, `<img class="sel-portrait-badge pixel-img" src="${condIcon}" alt="" />`, barHtml)}
+      <div class="sel-worker-strip">
+        <span class="worker-chip"><img class="pixel-img" src="${ic[info.resource]}" alt="" /><strong>${info.reserve}</strong></span>
+        ${gatherHtml}
+      </div>
+    `;
+    this.el.classList.remove('is-hidden');
+    const closeBtn = document.getElementById('sel-close');
+    if (closeBtn) closeBtn.addEventListener('click', () => g.clearSelection());
+  }
+
   renderBuilding(b) {
     const g = this.game;
+    const ic = this.sprites.icons;
     const def = BUILDING_DEFS[b.type];
     const hpPct = Math.round((b.hp / b.maxHp) * 100);
     const hpClass = !b.built ? 'is-build' : hpPct < 30 ? 'is-low' : hpPct < 60 ? 'is-mid' : '';
     const stage = !b.built ? getConstructionStage(b) : null;
-    const barLabel = !b.built
-      ? `${stage.label} · ${stage.pct}%`
-      : `HP ${Math.round(b.hp)} / ${b.maxHp}`;
+    const barLabel = !b.built ? `${stage.pct}%` : `${Math.round(b.hp)} / ${b.maxHp}`;
     const barWidth = !b.built ? stage.pct : hpPct;
 
     let extraHtml = '';
@@ -83,19 +177,17 @@ export class SelectionPanel {
       const maxW = def.maxWorkers || 3;
       const remaining = Math.max(0, b.buildTime - b.buildProgress);
       const eff = getWorkerEfficiency(active);
-      const etaText =
-        eff > 0 ? `${Math.ceil(remaining / eff)}s left` : assigned > 0 ? 'Walking...' : 'Waiting';
+      const etaText = eff > 0 ? `${Math.ceil(remaining / eff)}s` : '—';
       extraHtml = `
         <div class="sel-worker-strip">
-          <span class="worker-chip"><img class="pixel-img" src="${this.sprites.icons.hammer}" alt="" /><strong id="sel-constr-stage">${stage.label}</strong></span>
-          <span class="worker-chip"><img class="pixel-img" src="${this.sprites.icons.worker}" alt="" /><strong id="sel-constr-workers">${assigned}/${maxW}</strong></span>
+          <span class="worker-chip"><img class="pixel-img" src="${ic.hammer}" alt="" /><strong id="sel-constr-stage">${stage.pct}%</strong></span>
+          <span class="worker-chip"><img class="pixel-img" src="${ic.worker}" alt="" /><strong id="sel-constr-workers">${assigned}/${maxW}</strong></span>
           <span class="worker-chip" id="sel-constr-eta">${etaText}</span>
         </div>
       `;
-      actions += `<button type="button" class="wood-btn danger small" id="sel-demolish">Cancel Site (+50%)</button>`;
-      actions += `<button type="button" class="wood-btn small" id="sel-close">Close</button>`;
+      actions += this.actionBtn('sel-demolish', 'demolish', 'Cancel', 'is-danger');
     } else {
-      // 2. Completed Buildings (specialized per type)
+      // 2. Completed Buildings (only actions each building truly supports)
       if (b.type === 'keep') {
         const wSum = getWorkerSummary(g.workers);
         const popCap = computePopulationCap(g.buildings);
@@ -103,19 +195,17 @@ export class SelectionPanel {
         const cap = StorageManager.getCapacities(g.buildings);
         const qCount = b.trainQueue.length;
         const qPct = qCount > 0 ? Math.min(100, Math.round((b.trainProgress / WORKER_CONFIG.trainTime) * 100)) : 0;
+
         extraHtml = `
-          <div class="worker-mgmt">
-            <div class="worker-stat"><span class="worker-stat-label">Pop</span><strong id="kw-pop">${popUsed}/${popCap}</strong></div>
-            <div class="worker-stat"><span class="worker-stat-label">Workers</span><strong id="kw-total">${wSum.total}</strong></div>
-            <div class="worker-stat"><span class="worker-stat-label">Free</span><strong id="kw-free">${wSum.available}</strong></div>
-            <div class="worker-stat"><span class="worker-stat-label">Employed</span><strong id="kw-build">${wSum.employed}</strong></div>
-          </div>
-          <div class="sel-worker-strip">
-            <span class="worker-chip">Reserve: ${Math.floor(g.resources.wood)}/${cap.wood}W · ${Math.floor(g.resources.stone)}/${cap.stone}S · ${Math.floor(g.resources.food)}/${cap.food}F</span>
+          <div class="sel-stat-grid">
+            <span class="worker-chip"><img class="pixel-img" src="${ic.pop}" alt="" /><strong id="kw-pop">${popUsed}/${popCap}</strong></span>
+            <span class="worker-chip"><img class="pixel-img" src="${ic.worker}" alt="" /><strong id="kw-total">${wSum.total}</strong></span>
+            <span class="worker-chip"><img class="pixel-img" src="${ic.check}" alt="" /><strong id="kw-free">${wSum.available}</strong></span>
+            <span class="worker-chip"><img class="pixel-img" src="${ic.chest}" alt="" /><strong>${Math.floor(g.resources.wood)}/${cap.wood}</strong></span>
           </div>
           ${
             qCount > 0
-              ? `<div class="queue-strip"><img class="pixel-img" src="${this.sprites.icons.worker}" alt="" />Recruiting (${qCount}) · <span id="kw-queue-pct">${qPct}%</span><div class="queue-mini-bar"><div class="queue-mini-fill" id="kw-queue-fill" style="width:${qPct}%"></div></div></div>`
+              ? `<div class="queue-strip"><img class="pixel-img" src="${ic.worker}" alt="" /><strong>${qCount}</strong><span id="kw-queue-pct">${qPct}%</span><div class="queue-mini-bar"><div class="queue-mini-fill" id="kw-queue-fill" style="width:${qPct}%"></div></div></div>`
               : ''
           }
         `;
@@ -127,19 +217,17 @@ export class SelectionPanel {
           g.canAfford(WORKER_CONFIG.cost) &&
           b.trainQueue.length < 5;
         actions += `
-          <button type="button" class="wood-btn royal small" id="sel-recruit-worker" ${canRecruit ? '' : 'disabled'}>
-            <img class="btn-icon pixel-img" src="${this.sprites.icons.worker}" alt="" />${popFull ? 'Pop Cap Full (Build House)' : `Recruit (${WORKER_CONFIG.cost.gold}G ${WORKER_CONFIG.cost.food}F)`}
+          <button type="button" class="sel-icon-btn is-royal" id="sel-recruit-worker" ${canRecruit ? '' : 'disabled'}>
+            <img class="pixel-img" src="${ic.worker}" alt="" />
+            <span class="sel-cost-mini">${renderCostChips(WORKER_CONFIG.cost, g.resources, ic)}</span>
           </button>
-          <button type="button" class="wood-btn ${g.autoRepairEnabled ? 'royal' : ''} small" id="sel-toggle-autorepair">
-            <img class="btn-icon pixel-img" src="${this.sprites.icons.repair}" alt="" />Auto-Repair: ${g.autoRepairEnabled ? 'On' : 'Off'}
-          </button>
-          <button type="button" class="wood-btn small" id="sel-open-workers">Manage</button>
+          ${this.actionBtn('sel-toggle-autorepair', 'repair', g.autoRepairEnabled ? 'Auto ✓' : 'Auto', g.autoRepairEnabled ? 'is-royal' : '')}
+          ${this.actionBtn('sel-open-workers', 'pop', 'Crew')}
         `;
       } else if (b.type === 'house') {
         extraHtml = `
           <div class="sel-worker-strip">
-            <span class="worker-chip"><img class="pixel-img" src="${this.sprites.icons.pop}" alt="" />+${def.popBonus} Population Cap</span>
-            <span class="worker-chip">Shared: Workers &amp; Soldiers</span>
+            <span class="worker-chip"><img class="pixel-img" src="${ic.pop}" alt="" /><strong>+${def.popBonus}</strong></span>
           </div>
         `;
       } else if (PRODUCTION_TABLES[b.type]) {
@@ -152,52 +240,39 @@ export class SelectionPanel {
           : null;
         const activeRate = status ? status.rate : 0;
         const warnText = status ? status.warning : b.econWarning;
-        const resLevel = status ? status.resourceLevel : b.resourceLevel || 'Good';
-        const resIcon = this.sprites.icons[table.resource] || this.sprites.icons.wood;
-        const rateStr = `${Number.isInteger(activeRate) ? activeRate : activeRate.toFixed(1)}/min`;
-        const crewDetails = assignedList.length > 0
-          ? assignedList
-              .map((w) => {
-                const ws = getWorkerStatusInfo(w, g.buildings);
-                return `${w.name}: ${ws.task}`;
-              })
-              .join(' · ')
-          : 'No worker assigned';
+        const resIcon = ic[table.resource] || ic.wood;
+        const depIconKey = b.type === 'woodcutter' ? 'tree' : b.type === 'quarry' ? 'depositStone' : b.type === 'gold_mine' ? 'depositGold' : 'wheat';
+        const rateStr = `${Number.isInteger(activeRate) ? activeRate : activeRate.toFixed(1)}/m`;
+        const workerDots = Array.from({ length: maxW }, (_, i) => {
+          const filled = i < assignedList.length;
+          return `<span class="wp-slot-dot ${filled ? 'is-filled' : ''}"><img class="pixel-img" src="${ic.worker}" alt="" /></span>`;
+        }).join('');
 
         extraHtml = `
           <div class="sel-worker-strip">
-            <span class="worker-chip"><img class="pixel-img" src="${this.sprites.icons.worker}" alt="" /><strong>${assignedList.length}/${maxW}</strong> ${table.profession}${assignedList.length === 1 ? '' : 's'}</span>
+            <div class="wp-slot-row">${workerDots}</div>
             <span class="worker-chip"><img class="pixel-img" src="${resIcon}" alt="" /><strong>${rateStr}</strong></span>
-            <span class="worker-chip">Deposits: <strong>${resLevel}</strong>${status && typeof status.deposits === 'number' ? ` (${status.deposits})` : ''}</span>
-            <span class="worker-chip">Free: <strong>${freeWorkers.length}</strong></span>
+            ${status && typeof status.deposits === 'number' ? `<span class="worker-chip"><img class="pixel-img" src="${ic[depIconKey]}" alt="" /><strong>${status.deposits}</strong></span>` : ''}
           </div>
-          ${warnText ? `<div class="econ-warn-bar">${warnText}</div>` : ''}
-          <div class="sel-worker-names">${crewDetails}${b.readyOutput > 0 ? ` · Ready: ${b.readyOutput}` : ''}</div>
+          ${warnText ? `<div class="econ-warn-bar"><img class="pixel-img" src="${ic.warn}" alt="" />${warnText}</div>` : ''}
         `;
-        actions += `
-          <button type="button" class="wood-btn royal small" id="sel-wp-assign" ${assignedList.length < maxW && freeWorkers.length > 0 ? '' : 'disabled'}>+ Assign Worker</button>
-          <button type="button" class="wood-btn small" id="sel-wp-remove" ${assignedList.length > 0 ? '' : 'disabled'}>− Remove Worker</button>
-        `;
+        actions += this.actionBtn('sel-wp-assign', 'worker', '+', 'is-royal', !(assignedList.length < maxW && freeWorkers.length > 0));
+        actions += this.actionBtn('sel-wp-remove', 'blocked', '−', '', !(assignedList.length > 0));
       } else if (b.type === 'stockpile' || b.type === 'granary') {
         const cap = StorageManager.getCapacities(g.buildings);
-        const econ = g.economy;
         const keys = b.type === 'stockpile' ? ['wood', 'stone'] : ['food'];
         const barsHtml = keys
           .map((k) => {
             const cur = Math.floor(g.resources[k] || 0);
             const max = Math.max(1, cap[k] || 1);
             const pct = Math.min(100, Math.round((cur / max) * 100));
-            const label = k.charAt(0).toUpperCase() + k.slice(1);
-            const inTot = econ ? Math.round(econ.incoming[k] || 0) : 0;
-            const outTot = econ ? Math.round(econ.outgoing[k] || 0) : 0;
             return `
               <div class="storage-row">
                 <div class="storage-row-head">
-                  <span><img class="pixel-img" src="${this.sprites.icons[k]}" alt="" />${label}</span>
-                  <strong>${cur} / ${max} (${pct}%)</strong>
+                  <span><img class="pixel-img" src="${ic[k]}" alt="" /></span>
+                  <strong>${cur} / ${max}</strong>
                 </div>
                 <div class="storage-bar"><div class="storage-bar-fill ${pct >= 95 ? 'is-full' : pct >= 75 ? 'is-high' : ''}" style="width:${pct}%"></div></div>
-                <div class="storage-flow">In: +${inTot} · Out: −${outTot} · Free: ${Math.max(0, max - cur)}</div>
               </div>
             `;
           })
@@ -205,16 +280,12 @@ export class SelectionPanel {
         extraHtml = `<div class="storage-box">${barsHtml}</div>`;
       } else if (b.type === 'market') {
         const preview = TradingManager.previewTrade(g, this.marketAction, this.marketResource, this.marketQty);
-        const info = TRADE_PRICES[this.marketResource];
-        const isLarge = this.marketQty >= 50 || preview.totalGold >= 15;
-        const cap = StorageManager.getCapacities(g.buildings);
-        const curStock = Math.floor(g.resources[this.marketResource] || 0);
         const curGold = Math.floor(g.resources.gold || 0);
         const resTabs = TRADE_RESOURCES.map((r) => {
           const p = TRADE_PRICES[r];
-          const price = this.marketAction === 'buy' ? `${p.buy}g` : `${p.sell}g`;
+          const price = this.marketAction === 'buy' ? `${p.buy}` : `${p.sell}`;
           return `<button type="button" class="trade-chip ${this.marketResource === r ? 'is-active' : ''}" data-trade-res="${r}">
-            <img class="pixel-img" src="${this.sprites.icons[r]}" alt="" />${p.label} (${price}/${p.per})
+            <img class="pixel-img" src="${ic[r]}" alt="${r}" />${price}<img class="mini-gold pixel-img" src="${ic.gold}" alt="" />
           </button>`;
         }).join('');
         const qtyBtns = TRADE_QUANTITIES.map(
@@ -225,30 +296,20 @@ export class SelectionPanel {
             <div class="market-mode-row">
               <button type="button" class="trade-tab ${this.marketAction === 'buy' ? 'is-active is-buy' : ''}" data-trade-act="buy">Buy</button>
               <button type="button" class="trade-tab ${this.marketAction === 'sell' ? 'is-active is-sell' : ''}" data-trade-act="sell">Sell</button>
-              <span class="market-gold"><img class="pixel-img" src="${this.sprites.icons.gold}" alt="" />${curGold}/${cap.gold}g</span>
+              <span class="market-gold"><img class="pixel-img" src="${ic.gold}" alt="" />${curGold}</span>
             </div>
             <div class="market-res-row">${resTabs}</div>
-            <div class="market-qty-row">
-              <span class="market-label">Qty</span>
-              ${qtyBtns}
-              <input type="number" id="market-custom-qty" class="market-input" min="1" max="500" value="${this.marketQty}" aria-label="Custom trade quantity" />
-            </div>
-            <div class="market-summary">
-              <span>${this.marketAction === 'buy' ? 'Cost' : 'Receive'}: <strong>${preview.totalGold} Gold</strong></span>
-              <span>Stock: <strong>${curStock}/${cap[this.marketResource]}</strong> ${info.label}</span>
-            </div>
-            ${!preview.ok ? `<div class="econ-warn-bar">${preview.reason}</div>` : ''}
+            <div class="market-qty-row">${qtyBtns}</div>
           </div>
         `;
         if (this.marketConfirmPending && preview.ok) {
-          actions += `
-            <button type="button" class="wood-btn royal small" id="market-confirm-yes">Confirm ${this.marketAction === 'buy' ? 'Buy' : 'Sell'} (${preview.totalGold}g)</button>
-            <button type="button" class="wood-btn small" id="market-confirm-no">Cancel</button>
-          `;
+          actions += this.actionBtn('market-confirm-yes', 'check', `${preview.totalGold}`, 'is-royal');
+          actions += this.actionBtn('market-confirm-no', 'close', 'No');
         } else {
           actions += `
-            <button type="button" class="wood-btn royal small" id="market-execute" ${preview.ok ? '' : 'disabled'}>
-              ${this.marketAction === 'buy' ? 'Buy' : 'Sell'} ${this.marketQty} ${info.label} (${preview.totalGold}g)${isLarge ? '…' : ''}
+            <button type="button" class="sel-icon-btn is-royal" id="market-execute" ${preview.ok ? '' : 'disabled'}>
+              <img class="pixel-img" src="${ic[this.marketResource]}" alt="" />
+              <span class="sel-cost-mini">${this.marketAction === 'buy' ? '−' : '+'}${preview.totalGold}<img class="pixel-img" src="${ic.gold}" alt="" /></span>
             </button>
           `;
         }
@@ -259,96 +320,79 @@ export class SelectionPanel {
         const popFull = popUsed >= popCap;
         const qCount = b.trainQueue.length;
         const qPct = qCount > 0 ? Math.min(100, Math.round((b.trainProgress / UNIT_DEFS[b.trainQueue[0]].trainTime) * 100)) : 0;
+
         extraHtml = `
           <div class="sel-worker-strip">
-            <span class="worker-chip"><img class="pixel-img" src="${this.sprites.icons.army}" alt="" />Army: <strong>${popBreak.regularSoldiers}</strong> (+${popBreak.royalRetinue} Royal)</span>
-            <span class="worker-chip"><img class="pixel-img" src="${this.sprites.icons.pop}" alt="" />Pop: <strong>${popUsed}/${popCap}</strong></span>
-            ${qCount > 0 ? `<span class="worker-chip">Queue: ${qCount} (${qPct}%)</span>` : '<span class="worker-chip">Ready</span>'}
+            <span class="worker-chip"><img class="pixel-img" src="${ic.pop}" alt="" /><strong>${popUsed}/${popCap}</strong></span>
+            ${qCount > 0 ? `<div class="queue-strip" style="margin:0;flex:1"><img class="pixel-img" src="${ic[b.trainQueue[0]] || ic.swordsman}" alt="" /><strong>${qCount}</strong><div class="queue-mini-bar"><div class="queue-mini-fill" style="width:${qPct}%"></div></div></div>` : ''}
           </div>
-          ${popFull ? '<div class="econ-warn-bar">House pop cap reached. Build a House for regular troops.</div>' : ''}
         `;
-        const canSword = !popFull && g.canAfford(UNIT_DEFS.swordsman.cost);
-        const canArcher = !popFull && g.canAfford(UNIT_DEFS.archer.cost);
-        const canElite = !popFull && g.canAfford(UNIT_DEFS.elite_swordsman.cost);
-        const canGuard = g.canAfford(UNIT_DEFS.royal_guard.cost);
-        actions += `
-          <button type="button" class="wood-btn royal small" id="sel-train-sword" ${canSword ? '' : 'disabled'}>
-            <img class="btn-icon pixel-img" src="${this.sprites.icons.swordsman}" alt="" />Swordsman (${UNIT_DEFS.swordsman.cost.food}F ${UNIT_DEFS.swordsman.cost.gold}G)
-          </button>
-          <button type="button" class="item-info-button" data-info-kind="unit" data-info-id="swordsman" aria-label="About swordsmen">!</button>
-          <button type="button" class="wood-btn royal small" id="sel-train-archer" ${canArcher ? '' : 'disabled'}>
-            <img class="btn-icon pixel-img" src="${this.sprites.icons.archer}" alt="" />Archer (${UNIT_DEFS.archer.cost.food}F ${UNIT_DEFS.archer.cost.gold}G)
-          </button>
-          <button type="button" class="item-info-button" data-info-kind="unit" data-info-id="archer" aria-label="About archers">!</button>
-          <button type="button" class="wood-btn small" id="sel-train-elite" ${canElite ? '' : 'disabled'}>
-            <img class="btn-icon pixel-img" src="${this.sprites.icons.elite_swordsman || this.sprites.icons.swordsman}" alt="" />Elite (${UNIT_DEFS.elite_swordsman.cost.food}F ${UNIT_DEFS.elite_swordsman.cost.gold}G)
-          </button>
-          <button type="button" class="item-info-button" data-info-kind="unit" data-info-id="elite_swordsman" aria-label="About elite swordsmen">!</button>
-          <button type="button" class="wood-btn small" id="sel-train-guard" ${canGuard ? '' : 'disabled'}>
-            <img class="btn-icon pixel-img" src="${this.sprites.icons.royal_guard || this.sprites.icons.swordsman}" alt="" />Guard (${UNIT_DEFS.royal_guard.cost.food}F ${UNIT_DEFS.royal_guard.cost.gold}G)
-          </button>
-          <button type="button" class="item-info-button" data-info-kind="unit" data-info-id="royal_guard" aria-label="About Royal Guards">!</button>
-        `;
+        const recruits = [
+          { id: 'sel-train-sword', type: 'swordsman', enabled: !popFull && g.canAfford(UNIT_DEFS.swordsman.cost) },
+          { id: 'sel-train-archer', type: 'archer', enabled: !popFull && g.canAfford(UNIT_DEFS.archer.cost) },
+          { id: 'sel-train-elite', type: 'elite_swordsman', enabled: !popFull && g.canAfford(UNIT_DEFS.elite_swordsman.cost) },
+          { id: 'sel-train-guard', type: 'royal_guard', enabled: g.canAfford(UNIT_DEFS.royal_guard.cost) },
+        ];
+        actions += recruits
+          .map((r) => `
+            <div class="recruit-wrap">
+              <button type="button" class="sel-icon-btn is-recruit ${r.enabled ? 'is-royal' : ''}" id="${r.id}" ${r.enabled ? '' : 'disabled'}>
+                <img class="pixel-img" src="${ic[r.type] || ic.swordsman}" alt="${UNIT_DEFS[r.type].name}" />
+                <span class="sel-cost-mini">${renderCostChips(UNIT_DEFS[r.type].cost, g.resources, ic)}</span>
+              </button>
+              <button type="button" class="item-info-button recruit-info" data-info-kind="unit" data-info-id="${r.type}" aria-label="${UNIT_DEFS[r.type].name}">!</button>
+            </div>
+          `)
+          .join('');
       } else if (b.type === 'watchtower') {
         extraHtml = `
           <div class="sel-worker-strip">
-            <span class="worker-chip"><img class="pixel-img" src="${this.sprites.icons.attack}" alt="" />DMG ${def.attackDamage}</span>
-            <span class="worker-chip">Range ${Math.round(def.attackRange / 32)}t</span>
-            <span class="worker-chip">Status: Guarding</span>
+            <span class="worker-chip"><img class="pixel-img" src="${ic.attack}" alt="" /><strong>${def.attackDamage}</strong></span>
+            <span class="worker-chip"><img class="pixel-img" src="${ic.patrol}" alt="" /><strong>${Math.round(def.attackRange / 32)}</strong></span>
           </div>
         `;
       } else if (b.type === 'wall') {
         extraHtml = `
           <div class="sel-worker-strip">
-            <span class="worker-chip"><img class="pixel-img" src="${this.sprites.icons.shield}" alt="" />Stone Fortification</span>
+            <span class="worker-chip"><img class="pixel-img" src="${ic.shield}" alt="" /><strong>${b.maxHp}</strong></span>
           </div>
         `;
       }
 
-      // Repair controls for damaged buildings
+      // Repair button appears ONLY when the building is damaged
       if (b.hp < b.maxHp) {
         const repAssigned = countWorkersOnBuilding(g.workers, b.id, false);
         const repActive = countWorkersOnBuilding(g.workers, b.id, true);
         const alreadyRepairing = b.repairRequested || (g.autoRepairEnabled && repAssigned > 0);
         if (alreadyRepairing) {
-          extraHtml += `
-            <div class="sel-worker-strip">
-              <span class="worker-chip"><img class="pixel-img" src="${this.sprites.icons.repair}" alt="" /><strong id="sel-repair-status">${repActive > 0 ? `Repairing (${repActive})` : `Worker assigned (${repAssigned})`}</strong></span>
-            </div>
-          `;
-          actions += `<button type="button" class="wood-btn small" id="sel-repair" disabled><img class="btn-icon pixel-img" src="${this.sprites.icons.repair}" alt="" />Repairing</button>`;
+          actions += `<button type="button" class="sel-icon-btn is-active" id="sel-repair" disabled><img class="pixel-img" src="${ic.repair}" alt="" /><span id="sel-repair-status">${repActive > 0 ? repActive : repAssigned}</span></button>`;
         } else {
           const repCost = computeRepairCost(b);
           const canRep = g.canAfford(repCost);
-          const costParts = [];
-          if (repCost.wood > 0) costParts.push(`${repCost.wood}W`);
-          if (repCost.stone > 0) costParts.push(`${repCost.stone}S`);
-          actions += `<button type="button" class="wood-btn ${canRep ? 'royal' : ''} small" id="sel-repair" ${canRep ? '' : 'disabled'}><img class="btn-icon pixel-img" src="${this.sprites.icons.repair}" alt="" />Repair (${costParts.join(' ')})</button>`;
+          actions += `
+            <button type="button" class="sel-icon-btn ${canRep ? 'is-royal' : ''}" id="sel-repair" ${canRep ? '' : 'disabled'}>
+              <img class="pixel-img" src="${ic.repair}" alt="" />
+              <span class="sel-cost-mini">${renderCostChips(repCost, g.resources, ic)}</span>
+            </button>
+          `;
         }
       }
 
+      // Demolish button (never on Keep)
       if (b.type !== 'keep') {
-        actions += `<button type="button" class="wood-btn danger small" id="sel-demolish">Remove (+50%)</button>`;
+        actions += this.actionBtn('sel-demolish', 'demolish', 'Remove', 'is-danger');
       }
-      actions += `<button type="button" class="wood-btn small" id="sel-close">Close</button>`;
     }
 
-    this.el.innerHTML = `
-      <div class="sel-top">
-        <div class="sel-portrait"><img class="pixel-img" src="${this.sprites.icons[b.type]}" alt="${b.name}" /></div>
-        <div class="sel-meta">
-          <div class="sel-title-row">
-            <h3 class="sel-name">${b.name}</h3>
-            <button type="button" class="item-info-button sel-info-button" data-info-kind="building" data-info-id="${b.type}" aria-label="More about ${b.name}">!</button>
-            <span class="sel-sub">${b.built ? `Lv. ${b.level}` : 'Construction Site'}</span>
-          </div>
-          <div class="hp-bar-wrap">
-            <div class="hp-bar-fill ${hpClass}" style="width:${barWidth}%"></div>
-            <span class="hp-bar-label">${barLabel}</span>
-          </div>
-        </div>
+    const barHtml = `
+      <div class="hp-bar-wrap">
+        <div class="hp-bar-fill ${hpClass}" style="width:${barWidth}%"></div>
+        <span class="hp-bar-label">${barLabel}</span>
       </div>
-      <p class="sel-desc">${def.description}</p>
+    `;
+
+    this.el.innerHTML = `
+      ${this.renderHeader(ic[b.type], b.name, '', barHtml, `data-info-kind="building" data-info-id="${b.type}"`)}
       ${extraHtml}
       <div class="sel-actions">${actions}</div>
     `;
@@ -371,7 +415,6 @@ export class SelectionPanel {
     bind('sel-demolish', () => g.demolishBuilding(b));
     bind('sel-close', () => g.clearSelection());
 
-    // Market trading bindings
     this.el.querySelectorAll('[data-trade-act]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.marketAction = btn.getAttribute('data-trade-act');
@@ -393,14 +436,6 @@ export class SelectionPanel {
         this.renderBuilding(b);
       });
     });
-    const customInput = document.getElementById('market-custom-qty');
-    if (customInput) {
-      customInput.addEventListener('change', () => {
-        this.marketQty = Math.max(1, Math.min(500, Math.floor(Number(customInput.value) || 10)));
-        this.marketConfirmPending = false;
-        this.renderBuilding(b);
-      });
-    }
     bind('market-execute', () => {
       const preview = TradingManager.previewTrade(g, this.marketAction, this.marketResource, this.marketQty);
       if (!preview.ok) {
@@ -426,39 +461,53 @@ export class SelectionPanel {
 
   renderWorker(w) {
     const g = this.game;
+    const ic = this.sprites.icons;
     const info = getWorkerStatusInfo(w, g.buildings);
+    const taskIconKey = getWorkerTaskIconKey(w, g.buildings);
+    const wp = w.workplaceId ? g.buildings.find((b) => b.id === w.workplaceId) : null;
+    const hasBuildSite = g.buildings.some((b) => !b.built && b.hp > 0);
+    const hasDamaged = g.buildings.some((b) => b.built && b.hp < b.maxHp);
+    const carryAmount = w.carrying && w.carrying.amount > 0 ? w.carrying.amount : 0;
+    const carryRes = w.carrying ? w.carrying.resource : null;
+
+    const statusBadge = `<img class="sel-portrait-badge pixel-img" src="${ic[taskIconKey] || ic.worker}" alt="" />`;
+
+    const chipsHtml = `
+      <div class="sel-worker-strip" style="margin-top:4px">
+        <span class="worker-chip"><img class="pixel-img" src="${ic[taskIconKey] || ic.worker}" alt="" />${info.status}</span>
+        ${wp ? `<span class="worker-chip"><img class="pixel-img" src="${ic[wp.type] || ic.keep}" alt="" /></span>` : ''}
+        ${carryAmount > 0 && carryRes ? `<span class="worker-chip"><img class="pixel-img" src="${ic.box}" alt="" /><img class="pixel-img" src="${ic[carryRes] || ic.wood}" alt="" /><strong>${carryAmount}</strong></span>` : ''}
+      </div>
+    `;
+
+    let actions = '';
+    actions += this.actionBtn('w-move', 'move', 'Move', 'is-royal');
+    actions += this.actionBtn('w-assign', 'worker', 'Job');
+    if (hasBuildSite) actions += this.actionBtn('w-build', 'hammer', 'Build');
+    if (hasDamaged) actions += this.actionBtn('w-repair', 'repair', 'Repair');
+    actions += this.actionBtn('w-cancel', 'stop', 'Stop', '', !info.busy);
+
     this.el.innerHTML = `
-      <div class="sel-top">
-        <div class="sel-portrait"><img class="pixel-img" src="${this.sprites.icons.worker}" alt="${w.name}" /></div>
-        <div class="sel-meta">
-          <div class="sel-title-row">
-            <h3 class="sel-name">${w.name}</h3>
-            <button type="button" class="item-info-button sel-info-button" data-info-kind="worker" data-info-id="worker" aria-label="More about workers">!</button>
-            <span class="sel-sub">${info.status}</span>
-          </div>
-          <div class="sel-worker-strip" style="margin-top:4px">
-            <span class="worker-chip"><img class="pixel-img" src="${this.sprites.icons.hammer}" alt="" />${info.task}</span>
-            <span class="worker-chip">Dest: ${info.dest}</span>
-          </div>
-        </div>
-      </div>
-      <div class="sel-actions">
-        <button type="button" class="wood-btn royal small" id="w-assign">Assign Job</button>
-        <button type="button" class="wood-btn small" id="w-cancel" ${info.busy ? '' : 'disabled'}>Cancel Task</button>
-        <button type="button" class="wood-btn small" id="w-list">All Workers</button>
-        <button type="button" class="wood-btn small" id="sel-close">Close</button>
-      </div>
+      ${this.renderHeader(ic.worker, w.name, statusBadge, chipsHtml, `data-info-kind="worker" data-info-id="worker"`)}
+      <div class="sel-actions">${actions}</div>
     `;
     this.el.classList.remove('is-hidden');
 
-    document.getElementById('w-assign').addEventListener('click', () => g.assignWorkerToNearestJob(w.id));
-    document.getElementById('w-cancel').addEventListener('click', () => g.cancelWorkerTask(w.id));
-    document.getElementById('w-list').addEventListener('click', () => g.ui.toggleSheet('workers'));
-    document.getElementById('sel-close').addEventListener('click', () => g.clearSelection());
+    const bind = (id, fn) => {
+      const node = document.getElementById(id);
+      if (node) node.addEventListener('click', fn);
+    };
+    bind('w-move', () => g.setCommandMode(COMMAND_MODES.MOVE));
+    bind('w-assign', () => g.assignWorkerToNearestJob(w.id));
+    bind('w-build', () => g.assignWorkerToBuild(w.id));
+    bind('w-repair', () => g.assignWorkerToRepair(w.id));
+    bind('w-cancel', () => g.cancelWorkerTask(w.id));
+    bind('sel-close', () => g.clearSelection());
   }
 
   renderSoldiers(selectedUnits) {
     const g = this.game;
+    const ic = this.sprites.icons;
     const first = selectedUnits[0];
     const totalHp = selectedUnits.reduce((s, u) => s + u.hp, 0);
     const totalMax = selectedUnits.reduce((s, u) => s + u.maxHp, 0);
@@ -466,78 +515,80 @@ export class SelectionPanel {
     const hpClass = hpPct < 30 ? 'is-low' : hpPct < 60 ? 'is-mid' : '';
     const isSingleKing = selectedUnits.length === 1 && first.type === 'king';
     const isSingleGuard = selectedUnits.length === 1 && first.type === 'royal_guard';
-    const label = selectedUnits.length === 1 ? first.name : `${selectedUnits.length} Soldiers`;
+    const label = selectedUnits.length === 1 ? first.name : `${selectedUnits.length}`;
 
-    let statusText = '';
+    let badgeHtml = '';
     let extraHtml = '';
+
     if (isSingleKing) {
       const escortCount = g.units.filter((u) => u.type === 'royal_guard' && u.hp > 0).length;
-      statusText = getSoldierStatus(first);
+      badgeHtml = `<img class="sel-portrait-badge pixel-img" src="${ic.crown}" alt="" />`;
       extraHtml = `
         <div class="sel-worker-strip">
-          <span class="worker-chip">DMG <strong>${first.damage}</strong></span>
-          <span class="worker-chip">DEF <strong>${first.defense || 0}</strong></span>
-          <span class="worker-chip">Escort: <strong>${escortCount} Guards</strong></span>
-          <span class="worker-chip">Defeat if the King falls</span>
+          <span class="worker-chip"><img class="pixel-img" src="${ic.crown}" alt="" /><strong>King</strong></span>
+          <span class="worker-chip"><img class="pixel-img" src="${ic.royal_guard || ic.shield}" alt="" /><strong>${escortCount}</strong></span>
         </div>
       `;
     } else if (isSingleGuard) {
-      statusText = 'Protecting the King';
+      badgeHtml = `<img class="sel-portrait-badge pixel-img" src="${ic.crown}" alt="" />`;
       extraHtml = `
         <div class="sel-worker-strip">
-          <span class="worker-chip">DMG <strong>${first.damage}</strong></span>
-          <span class="worker-chip">DEF <strong>${first.defense || 0}</strong></span>
-          <span class="worker-chip">Role: <strong>Royal Bodyguard</strong></span>
+          <span class="worker-chip"><img class="pixel-img" src="${ic.shield}" alt="" /><strong>${getSoldierStatus(first)}</strong></span>
         </div>
       `;
-    } else if (selectedUnits.length === 1) {
-      statusText = `${getSoldierStatus(first)} · DMG ${first.damage} · DEF ${first.defense || 0}`;
+    } else if (selectedUnits.length > 1) {
+      const types = ['king', 'royal_guard', 'elite_swordsman', 'swordsman', 'archer'];
+      const pills = types
+        .map((t) => {
+          const n = selectedUnits.filter((u) => u.type === t).length;
+          return n > 0 ? `<span class="worker-chip"><img class="pixel-img" src="${ic[t] || ic.swordsman}" alt="" /><strong>${n}</strong></span>` : '';
+        })
+        .filter(Boolean)
+        .join('');
+      extraHtml = `<div class="sel-worker-strip">${pills}</div>`;
+    }
+
+    const barHtml = `
+      <div class="hp-bar-wrap">
+        <div class="hp-bar-fill ${hpClass}" style="width:${hpPct}%"></div>
+        <span class="hp-bar-label">${Math.round(totalHp)} / ${totalMax}</span>
+      </div>
+    `;
+
+    let actions = '';
+    if (isSingleKing) {
+      actions += this.actionBtn('sel-cmd-move', 'move', 'Move', 'is-royal');
+      actions += this.actionBtn('sel-cmd-defend', 'shield', 'Defend');
+      actions += this.actionBtn('sel-cmd-hold', 'hold', 'Hold');
+      actions += this.actionBtn('sel-guard', 'returnHome', 'Return');
     } else {
-      const counts = [];
-      const nKing = selectedUnits.filter((u) => u.type === 'king').length;
-      const nGuard = selectedUnits.filter((u) => u.type === 'royal_guard').length;
-      const nElite = selectedUnits.filter((u) => u.type === 'elite_swordsman').length;
-      const nSword = selectedUnits.filter((u) => u.type === 'swordsman').length;
-      const nArcher = selectedUnits.filter((u) => u.type === 'archer').length;
-      if (nKing) counts.push('King');
-      if (nGuard) counts.push(`${nGuard} Grd`);
-      if (nElite) counts.push(`${nElite} Elt`);
-      if (nSword) counts.push(`${nSword} Swd`);
-      if (nArcher) counts.push(`${nArcher} Arc`);
-      statusText = counts.join(' · ');
+      actions += this.actionBtn('sel-cmd-move', 'move', 'Move');
+      actions += this.actionBtn('sel-cmd-attack', 'attack', 'Attack', 'is-royal');
+      actions += this.actionBtn('sel-cmd-defend', 'shield', 'Defend');
+      actions += this.actionBtn('sel-cmd-patrol', 'patrol', 'Patrol');
+      actions += this.actionBtn('sel-cmd-hold', 'hold', 'Hold');
+      actions += this.actionBtn('sel-cmd-stop', 'stop', 'Stop');
     }
 
     this.el.innerHTML = `
-      <div class="sel-top">
-        <div class="sel-portrait"><img class="pixel-img" src="${this.sprites.icons[first.type] || this.sprites.icons.swordsman}" alt="${label}" /></div>
-        <div class="sel-meta">
-          <div class="sel-title-row">
-            <h3 class="sel-name">${label}${isSingleKing ? ' · Sovereign' : isSingleGuard ? ' · Elite' : ''}</h3>
-            <button type="button" class="item-info-button sel-info-button" data-info-kind="unit" data-info-id="${first.type}" aria-label="More about ${first.name}">!</button>
-            <span class="sel-sub">${statusText}</span>
-          </div>
-          <div class="hp-bar-wrap">
-            <div class="hp-bar-fill ${hpClass}" style="width:${hpPct}%"></div>
-            <span class="hp-bar-label">HP ${Math.round(totalHp)} / ${totalMax}</span>
-          </div>
-        </div>
-      </div>
+      ${this.renderHeader(ic[first.type] || ic.swordsman, label, badgeHtml, barHtml, `data-info-kind="unit" data-info-id="${first.type}"`)}
       ${extraHtml}
-      <div class="sel-actions">
-        <button type="button" class="wood-btn small" id="sel-cmd-move"><img class="btn-icon pixel-img" src="${this.sprites.icons.move}" alt="" />Move</button>
-        <button type="button" class="wood-btn royal small" id="sel-cmd-attack"><img class="btn-icon pixel-img" src="${this.sprites.icons.attack}" alt="" />Attack</button>
-        <button type="button" class="wood-btn small" id="sel-cmd-stop"><img class="btn-icon pixel-img" src="${this.sprites.icons.stop}" alt="" />Stop</button>
-        <button type="button" class="wood-btn small" id="sel-guard"><img class="btn-icon pixel-img" src="${this.sprites.icons.shield}" alt="" />Return</button>
-        <button type="button" class="wood-btn small" id="sel-deselect">Close</button>
-      </div>
+      <div class="sel-actions">${actions}</div>
     `;
     this.el.classList.remove('is-hidden');
 
-    document.getElementById('sel-cmd-move').addEventListener('click', () => g.setCommandMode(COMMAND_MODES.MOVE));
-    document.getElementById('sel-cmd-attack').addEventListener('click', () => g.setCommandMode(COMMAND_MODES.ATTACK));
-    document.getElementById('sel-cmd-stop').addEventListener('click', () => g.stopSelectedSoldiers());
-    document.getElementById('sel-guard').addEventListener('click', () => g.rallyToKeep());
-    document.getElementById('sel-deselect').addEventListener('click', () => g.clearSelection());
+    const bind = (id, fn) => {
+      const node = document.getElementById(id);
+      if (node) node.addEventListener('click', fn);
+    };
+    bind('sel-cmd-move', () => g.setCommandMode(COMMAND_MODES.MOVE));
+    bind('sel-cmd-attack', () => g.setCommandMode(COMMAND_MODES.ATTACK));
+    bind('sel-cmd-defend', () => g.defendSelectedSoldiers());
+    bind('sel-cmd-patrol', () => g.setCommandMode(COMMAND_MODES.PATROL));
+    bind('sel-cmd-hold', () => g.holdSelectedSoldiers());
+    bind('sel-cmd-stop', () => g.stopSelectedSoldiers());
+    bind('sel-guard', () => g.rallyToKeep());
+    bind('sel-close', () => g.clearSelection());
   }
 
   updateBarsOnly() {
@@ -555,25 +606,24 @@ export class SelectionPanel {
         const stage = getConstructionStage(selectedB);
         fill.style.width = `${stage.pct}%`;
         fill.className = 'hp-bar-fill is-build';
-        label.textContent = `${stage.label} · ${stage.pct}%`;
+        label.textContent = `${stage.pct}%`;
         const elStage = document.getElementById('sel-constr-stage');
         const elW = document.getElementById('sel-constr-workers');
         const elEta = document.getElementById('sel-constr-eta');
         const assigned = countWorkersOnBuilding(g.workers, selectedB.id, false);
         const active = countWorkersOnBuilding(g.workers, selectedB.id, true);
-        if (elStage) elStage.textContent = stage.label;
+        if (elStage) elStage.textContent = `${stage.pct}%`;
         if (elW) elW.textContent = `${assigned}/${def.maxWorkers || 3}`;
         if (elEta) {
           const eff = getWorkerEfficiency(active);
           const remaining = Math.max(0, selectedB.buildTime - selectedB.buildProgress);
-          elEta.textContent =
-            eff > 0 ? `${Math.ceil(remaining / eff)}s left` : assigned > 0 ? 'Walking...' : 'Waiting';
+          elEta.textContent = eff > 0 ? `${Math.ceil(remaining / eff)}s` : '—';
         }
       } else {
         const pct = Math.round((selectedB.hp / selectedB.maxHp) * 100);
         fill.style.width = `${pct}%`;
         fill.className = `hp-bar-fill ${pct < 30 ? 'is-low' : pct < 60 ? 'is-mid' : ''}`;
-        label.textContent = `HP ${Math.round(selectedB.hp)} / ${selectedB.maxHp}`;
+        label.textContent = `${Math.round(selectedB.hp)} / ${selectedB.maxHp}`;
 
         if (selectedB.type === 'keep') {
           const wSum = getWorkerSummary(g.workers);
@@ -583,7 +633,6 @@ export class SelectionPanel {
           set('kw-pop', `${popUsed}/${popCap}`);
           set('kw-total', wSum.total);
           set('kw-free', wSum.available);
-          set('kw-build', wSum.employed);
           const qPctEl = document.getElementById('kw-queue-pct');
           const qFillEl = document.getElementById('kw-queue-fill');
           if (qPctEl && qFillEl && selectedB.trainQueue.length > 0) {
@@ -596,8 +645,7 @@ export class SelectionPanel {
           if (repStatusEl) {
             const repActive = countWorkersOnBuilding(g.workers, selectedB.id, true);
             const repAssigned = countWorkersOnBuilding(g.workers, selectedB.id, false);
-            repStatusEl.textContent =
-              repActive > 0 ? `Repairing (${repActive})` : `Worker assigned (${repAssigned})`;
+            repStatusEl.textContent = String(repActive > 0 ? repActive : repAssigned);
           }
         }
       }
@@ -611,7 +659,15 @@ export class SelectionPanel {
       const pct = Math.round((totalHp / totalMax) * 100);
       fill.style.width = `${pct}%`;
       fill.className = `hp-bar-fill ${pct < 30 ? 'is-low' : pct < 60 ? 'is-mid' : ''}`;
-      label.textContent = `HP ${Math.round(totalHp)} / ${totalMax}`;
+      label.textContent = `${Math.round(totalHp)} / ${totalMax}`;
+    } else if (g.selectedDeposit) {
+      const info = g.world.getNodeInfo(g.selectedDeposit.tx, g.selectedDeposit.ty);
+      if (info && fill && label) {
+        const pct = info.maxReserve > 0 ? Math.round((info.reserve / info.maxReserve) * 100) : 0;
+        fill.style.width = `${pct}%`;
+        fill.className = `hp-bar-fill ${pct < 25 ? 'is-low' : pct < 55 ? 'is-mid' : ''}`;
+        label.textContent = `${info.reserve} / ${info.maxReserve}`;
+      }
     } else if (!g.selectedWorkerId) {
       this.hide();
     }
