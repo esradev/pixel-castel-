@@ -163,6 +163,24 @@ export class SettingsPanel {
           <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.info}" alt="" /><strong>${t('set_hints')}</strong></div>
           <button type="button" class="wood-btn small icon-chip-btn ${s.showHints ? 'royal' : ''}" id="set-hints" data-tooltip="${s.showHints ? t('set_hintsOn') : t('set_hintsOff')}" aria-label="${s.showHints ? t('set_hintsOn') : t('set_hintsOff')}"><img class="btn-icon pixel-img" src="${s.showHints ? ic.check : ic.blocked}" alt="" /></button>
         </div>
+        ${g.assistanceSettings ? `
+        <div class="settings-divider"><span>${t('set_assistanceTitle')}</span></div>
+        <div class="setting-row">
+          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.advisor || ic.crown}" alt="" /><strong>${t('set_advisor')}</strong></div>
+          <button type="button" class="wood-btn small ${g.assistanceSettings.get('advisorEnabled') ? 'royal' : ''}" id="set-advisor">${g.assistanceSettings.get('advisorEnabled') ? t('set_on') : t('set_off')}</button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.help || ic.info}" alt="" /><strong>${t('set_autoTutorial')}</strong></div>
+          <button type="button" class="wood-btn small ${g.assistanceSettings.get('autoTutorial') ? 'royal' : ''}" id="set-auto-tut">${g.assistanceSettings.get('autoTutorial') ? t('set_on') : t('set_off')}</button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.restart || ic.rotate}" alt="" /><strong>${t('set_tutorialStatus')}</strong></div>
+          <div class="setting-btns">
+            <span class="tut-status-chip">${t(g.assistanceSettings.getTutorialStatusKey())}</span>
+            <button type="button" class="wood-btn small" id="set-restart-tut">${t('set_restartTutorial')}</button>
+          </div>
+        </div>
+        ` : ''}
       </div>
     `;
 
@@ -189,6 +207,32 @@ export class SettingsPanel {
     container.querySelectorAll('[data-set-sens]').forEach((b) => {
       b.addEventListener('click', () => { g.updateSetting('cameraSensitivity', parseFloat(b.getAttribute('data-set-sens'))); rerender(); });
     });
+    const setAdvisor = document.getElementById('set-advisor');
+    if (setAdvisor && g.assistanceSettings) {
+      setAdvisor.addEventListener('click', () => {
+        const next = !g.assistanceSettings.get('advisorEnabled');
+        if (g.advisor) g.advisor.setEnabled(next);
+        else g.assistanceSettings.set('advisorEnabled', next);
+        rerender();
+      });
+    }
+    const setAutoTut = document.getElementById('set-auto-tut');
+    if (setAutoTut && g.assistanceSettings) {
+      setAutoTut.addEventListener('click', () => {
+        g.assistanceSettings.set('autoTutorial', !g.assistanceSettings.get('autoTutorial'));
+        rerender();
+      });
+    }
+    const setRestartTut = document.getElementById('set-restart-tut');
+    if (setRestartTut && g.tutorial) {
+      setRestartTut.addEventListener('click', () => {
+        if (g.ui && typeof g.ui.closeSheet === 'function' && g.ui.activeSheet === 'settings') {
+          g.ui.closeSheet();
+        }
+        if (g.state === 'PAUSED') g.togglePause();
+        g.tutorial.restart();
+      });
+    }
   }
 }
 

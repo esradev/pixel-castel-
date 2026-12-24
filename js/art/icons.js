@@ -245,5 +245,70 @@ export function createExtraUIIcons() {
       px(ctx, 14, 8, 4, 14, gold[5]);
       px(ctx, 10, 12, 12, 4, gold[5]);
     }),
+
+    // Royal Chancellor / Kingdom Advisor portrait (velvet cap, gold trim, beard & scroll)
+    advisor: makeIcon((ctx) => {
+      const skin = getRamp('skin');
+      // Robe shoulders
+      px(ctx, 6, 20, 20, 9, blue[2]);
+      px(ctx, 8, 19, 16, 4, blue[3]);
+      px(ctx, 11, 20, 10, 9, blue[1]);
+      // Gold mantle clasp & trim
+      px(ctx, 10, 20, 3, 9, gold[4]);
+      px(ctx, 19, 20, 3, 9, gold[4]);
+      px(ctx, 13, 21, 6, 3, gold[5]);
+      px(ctx, 15, 22, 2, 2, red[4]);
+      // White wise beard
+      px(ctx, 10, 15, 12, 5, cream[5]);
+      px(ctx, 11, 20, 10, 3, cream[4]);
+      px(ctx, 13, 23, 6, 2, cream[3]);
+      // Face
+      px(ctx, 10, 10, 12, 6, skin[4]);
+      px(ctx, 11, 10, 10, 2, skin[5]);
+      // Eyes & brows
+      px(ctx, 12, 13, 2, 2, iron[0]);
+      px(ctx, 18, 13, 2, 2, iron[0]);
+      px(ctx, 11, 11, 4, 1, cream[4]);
+      px(ctx, 17, 11, 4, 1, cream[4]);
+      // Mustache
+      px(ctx, 12, 15, 8, 2, cream[5]);
+      // Royal velvet scholar cap with gold band
+      px(ctx, 8, 6, 16, 4, blue[3]);
+      px(ctx, 10, 4, 12, 3, blue[4]);
+      px(ctx, 9, 9, 14, 2, gold[4]);
+      px(ctx, 14, 8, 4, 3, gold[6]);
+      // Tiny scroll held at side
+      px(ctx, 21, 22, 6, 5, cream[5]);
+      px(ctx, 22, 21, 4, 1, gold[4]);
+      px(ctx, 22, 27, 4, 1, gold[4]);
+    }),
+
+    // Skip forward double chevron
+    skip: makeIcon((ctx) => {
+      for (let i = 0; i < 6; i++) {
+        px(ctx, 7 + i, 10 + i, 3, 12 - i * 2, cream[4]);
+        px(ctx, 15 + i, 10 + i, 3, 12 - i * 2, gold[4]);
+      }
+      px(ctx, 22, 9, 3, 14, gold[5]);
+    }),
+
+    // Target / Locate crosshair
+    target: makeIcon((ctx) => {
+      drawCircle(ctx, 16, 16, 9, gold[4]);
+      drawCircle(ctx, 16, 16, 6, iron[0]);
+      drawCircle(ctx, 16, 16, 2, gold[6]);
+      px(ctx, 15, 4, 2, 5, gold[5]);
+      px(ctx, 15, 23, 2, 5, gold[5]);
+      px(ctx, 4, 15, 5, 2, gold[5]);
+      px(ctx, 23, 15, 5, 2, gold[5]);
+    }),
+
+    // Next / Cycle suggestion chevron
+    nextIcon: makeIcon((ctx) => {
+      for (let i = 0; i < 7; i++) {
+        px(ctx, 10 + i, 9 + i, 4, 14 - i * 2, gold[4]);
+      }
+      px(ctx, 11, 11, 2, 10, gold[6]);
+    }),
   };
 }

@@ -72,11 +72,17 @@
         </div>
       </header>
 
-      <!-- Subtle Raid Warning Indicator (icon + short counter) -->
+      <!-- Subtle Raid Warning Indicator (top-right opposite Advisor; icon + short counter) -->
       <div id="raid-banner" class="raid-banner is-hidden" role="status" aria-live="polite" data-tooltip="Raid" data-i18n-tooltip="raid">
         <img class="raid-icon pixel-img" data-icon="attack" alt="" />
         <span id="raid-banner-text">20s</span>
       </div>
+
+      <!-- Compact Persistent Kingdom Advisor (top-left in LTR, top-right in RTL) -->
+      <aside id="advisor-panel" class="advisor-panel is-hidden" role="status" aria-live="polite" aria-label="Kingdom Advisor"></aside>
+
+      <!-- Reusable Interactive First-Time Tutorial Overlay -->
+      <div id="tutorial-overlay" class="tutorial-overlay" aria-live="polite"></div>
 
       <!-- Stacked Integrated Medieval Notifications -->
       <div id="notif-stack" class="notif-stack" role="status" aria-live="polite"></div>

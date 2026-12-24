@@ -1198,6 +1198,47 @@ export class Renderer {
     if ('direction' in ctx) ctx.direction = 'ltr';
     ctx.globalAlpha = 1;
 
+    // 12b. Tutorial / Advisor World-Space Pulsing Highlight Beacon
+    const assistTarget =
+      (game.tutorial && typeof game.tutorial.getWorldHighlight === 'function' && game.tutorial.getWorldHighlight()) ||
+      (game.advisor && typeof game.advisor.getWorldHighlight === 'function' && game.advisor.getWorldHighlight());
+    if (assistTarget && !game.isTitleMode) {
+      const pulse = 0.5 + 0.5 * Math.sin(time * 5.2);
+      const bx = assistTarget.tx * TILE_SIZE;
+      const by = assistTarget.ty * TILE_SIZE;
+      const bw = (assistTarget.w || 1) * TILE_SIZE;
+      const bh = (assistTarget.h || 1) * TILE_SIZE;
+      const cx = assistTarget.x || bx + bw * 0.5;
+      const cy = assistTarget.y || by + bh * 0.5;
+
+      // Soft pulsing tile frame
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 214, 102, ${(0.12 + pulse * 0.14).toFixed(3)})`;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = `rgba(255, 226, 128, ${(0.72 + pulse * 0.28).toFixed(3)})`;
+      ctx.lineWidth = 2;
+      const pad = 2 + Math.round(pulse * 2);
+      ctx.strokeRect(bx - pad, by - pad, bw + pad * 2, bh + pad * 2);
+
+      // Bouncing golden pixel arrow pointing down onto target
+      const ay = Math.round(Math.min(by, cy - 14) - 14 - Math.abs(Math.sin(time * 4.5)) * 7);
+      const ax = Math.round(cx);
+      ctx.fillStyle = '#1b1109';
+      ctx.fillRect(ax - 3, ay - 9, 6, 8);
+      ctx.fillRect(ax - 7, ay - 3, 14, 4);
+      ctx.fillRect(ax - 5, ay + 1, 10, 3);
+      ctx.fillRect(ax - 3, ay + 4, 6, 3);
+      ctx.fillRect(ax - 1, ay + 7, 2, 2);
+
+      ctx.fillStyle = '#ffd86b';
+      ctx.fillRect(ax - 2, ay - 8, 4, 7);
+      ctx.fillRect(ax - 6, ay - 2, 12, 2);
+      ctx.fillRect(ax - 4, ay, 8, 2);
+      ctx.fillRect(ax - 2, ay + 2, 4, 2);
+      ctx.fillRect(ax - 1, ay + 4, 2, 2);
+      ctx.restore();
+    }
+
     // Optional developer-only simulation debug overlay (disabled by default)
     renderDebugOverlay(ctx, game);
 

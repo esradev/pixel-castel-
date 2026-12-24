@@ -18,6 +18,10 @@ import { WelcomeScreen } from './ui/WelcomeScreen.js';
 import { getInfoDetails, InfoModal } from './ui/InfoModal.js';
 import { TooltipController } from './ui/Tooltip.js';
 import { applyDocumentDirection, applyStaticTranslations, t } from './i18n.js';
+import { TutorialOverlay } from './assistance/TutorialOverlay.js';
+import { TutorialManager } from './assistance/TutorialManager.js';
+import { AdvisorPanel } from './assistance/AdvisorPanel.js';
+import { AdvisorManager } from './assistance/AdvisorManager.js';
 
 export class UIController {
   constructor(game, sprites) {
@@ -101,6 +105,23 @@ export class UIController {
     this.infoModal = new InfoModal(this.el.infoModal, sprites);
     this.tooltips = new TooltipController();
 
+    // First-Time Interactive Tutorial + Persistent Kingdom Advisor
+    const tutRoot = document.getElementById('tutorial-overlay');
+    const advRoot = document.getElementById('advisor-panel');
+    if (game.assistanceSettings) {
+      this.tutorial = new TutorialManager(game, game.assistanceSettings, null);
+      this.tutorialOverlay = new TutorialOverlay(this.tutorial, sprites, tutRoot);
+      this.tutorial.overlay = this.tutorialOverlay;
+      this.tutorial.bindEvents();
+      game.tutorial = this.tutorial;
+
+      this.advisor = new AdvisorManager(game, game.assistanceSettings, null);
+      this.advisorPanel = new AdvisorPanel(this.advisor, sprites, advRoot);
+      this.advisor.panel = this.advisorPanel;
+      this.advisor.bindEvents();
+      game.advisor = this.advisor;
+    }
+
     applyDocumentDirection();
     applyStaticTranslations();
     this.hydrateStaticIcons();
@@ -149,6 +170,8 @@ export class UIController {
     if (this.el.infoModal && !this.el.infoModal.classList.contains('is-hidden')) {
       this.infoModal.hide();
     }
+    if (this.tutorialOverlay) this.tutorialOverlay.render();
+    if (this.advisorPanel) this.advisorPanel.render();
     this.syncAll();
   }
 
@@ -166,7 +189,12 @@ export class UIController {
     if (this.el.btnPause) this.el.btnPause.addEventListener('click', () => this.game.togglePause());
 
     document.querySelectorAll('.res-item[data-res]').forEach((item) => {
-      item.addEventListener('click', () => this.toggleSheet('kingdom'));
+      item.addEventListener('click', () => {
+        if (typeof this.game.emit === 'function') {
+          this.game.emit('resourceInspected', { resource: item.getAttribute('data-res') });
+        }
+        this.toggleSheet('kingdom');
+      });
     });
 
     document.querySelectorAll('[data-tab]').forEach((btn) => {
@@ -216,6 +244,8 @@ export class UIController {
     this.el.bottomSheet.classList.add('is-hidden');
     this.contextMenu.close();
     this.notifications.clear();
+    if (this.tutorialOverlay) this.tutorialOverlay.hide();
+    if (this.advisorPanel) this.advisorPanel.hide();
   }
 
   showToast(text, duration = 2200, kind = 'info') {
@@ -251,6 +281,9 @@ export class UIController {
     this.el.bottomSheet.classList.remove('is-hidden');
     this.selectionPanel.hide();
     this.renderSheetContent();
+    if (typeof this.game.emit === 'function') {
+      this.game.emit('sheetOpened', { tab });
+    }
   }
 
   closeSheet() {
@@ -386,10 +419,14 @@ export class UIController {
   showModal(type) {
     this.contextMenu.close();
     this.pauseMenu.show(type);
+    if (this.tutorialOverlay) this.tutorialOverlay.render();
+    if (this.advisorPanel) this.advisorPanel.render();
   }
 
   hideModal() {
     this.pauseMenu.hide();
+    if (this.tutorialOverlay) this.tutorialOverlay.render();
+    if (this.advisorPanel) this.advisorPanel.render();
   }
 
   syncAll() {
@@ -400,5 +437,7 @@ export class UIController {
     this.renderSelectionPanel();
     this.updateTopButtons();
     if (this.activeSheet) this.renderSheetContent();
+    if (this.tutorialOverlay) this.tutorialOverlay.updateSpotlight();
+    if (this.advisorPanel) this.advisorPanel.render();
   }
 }

@@ -21,6 +21,7 @@ import {
   WORLD_WIDTH,
 } from './config.js';
 import { applyDocumentDirection, setLanguage, translateDynamicText } from './i18n.js';
+import { AssistanceSettings } from './assistance/AssistanceSettings.js';
 import { createSpriteLibrary } from './sprites.js';
 import { WorldMap } from './world.js';
 import {
@@ -83,6 +84,10 @@ export class CrownholdGame {
     this.soundMuted = false;
     this.gameSpeed = 1;
     this.settings = this.loadSettings();
+    this.assistanceSettings = new AssistanceSettings();
+    this.eventListeners = new Map();
+    this.tutorial = null;
+    this.advisor = null;
     this.commandMode = COMMAND_MODES.NORMAL;
     this.ui = new UIController(this, this.sprites);
 
@@ -195,6 +200,30 @@ export class CrownholdGame {
 
   notify(text, kind = 'info', duration = 2400) {
     this.ui.showToast(translateDynamicText(text), duration, kind);
+  }
+
+  on(eventName, listener) {
+    if (typeof listener !== 'function') return () => {};
+    if (!this.eventListeners.has(eventName)) {
+      this.eventListeners.set(eventName, new Set());
+    }
+    const set = this.eventListeners.get(eventName);
+    set.add(listener);
+    return () => {
+      set.delete(listener);
+    };
+  }
+
+  emit(eventName, payload = null) {
+    const set = this.eventListeners && this.eventListeners.get(eventName);
+    if (!set || set.size === 0) return;
+    set.forEach((fn) => {
+      try {
+        fn(payload);
+      } catch {
+        // Isolate listener errors from core simulation
+      }
+    });
   }
 
   bindWindowEvents() {
@@ -446,6 +475,7 @@ export class CrownholdGame {
       this.state = 'PLAYING';
       sound.playBuildComplete();
       this.ui.showPlayingHUD();
+      this.emit('gameLoaded', { mapId: this.mapId, waveNumber: this.waveNumber });
       this.notify(`Resumed ${this.getMapDef().name} (Wave ${this.waveNumber}).`, 'good', 2400);
       return true;
     } catch {
@@ -467,6 +497,7 @@ export class CrownholdGame {
       this.isTitleMode = false;
       this.state = 'PLAYING';
       this.ui.showPlayingHUD();
+      this.emit('gameStarted', { mapId, difficultyId });
       this.notify(`${this.getMapDef().name} · ${this.getDifficultyDef().name}. Defend Crownhold!`, 'info', 2800);
     };
 
@@ -489,6 +520,7 @@ export class CrownholdGame {
     this.isTitleMode = false;
     this.state = 'PLAYING';
     this.ui.showPlayingHUD();
+    this.emit('gameStarted', { mapId: this.mapId, difficultyId: this.difficultyId, restart: true });
     this.ui.showToast('New kingdom founded!');
   }
 
@@ -509,6 +541,7 @@ export class CrownholdGame {
     this.resetWorld();
     this.isTitleMode = true;
     this.state = 'TITLE_MENU';
+    this.emit('returnedToMenu');
     this.ui.showTitleScreen();
   }
 
@@ -639,6 +672,7 @@ export class CrownholdGame {
     const res = WorkplaceManager.assignWorker(this, building, workerId);
     if (res.ok) {
       sound.playSelect();
+      this.emit('workerAssigned', { worker: res.worker, building });
       this.notify(`${res.worker.name} assigned to ${building.name}.`, 'good', 1500);
       this.uiDirty = true;
       this.ui.syncAll();
@@ -666,6 +700,7 @@ export class CrownholdGame {
   executeTrade(action, resource, qty) {
     const res = TradingManager.executeTrade(this, action, resource, qty);
     if (res.ok) {
+      this.emit('tradeExecuted', { action, resource, qty });
       this.notify(res.message, 'good', 1900);
       this.uiDirty = true;
       this.ui.syncAll();
@@ -806,6 +841,7 @@ export class CrownholdGame {
       this.camera.y = (market.ty + market.height * 0.5) * TILE_SIZE;
       this.clampCamera();
       sound.playSelect();
+      this.emit('buildingSelected', { building: market });
       this.ui.renderSelectionPanel();
     } else {
       this.enterPlacementMode('market');
@@ -862,6 +898,7 @@ export class CrownholdGame {
     this.clampCamera();
     spawnRipple(this.ripples, w.x, w.y, '#f2d06b');
     sound.playSelect();
+    this.emit('workerSelected', { worker: w });
     this.ui.renderSelectionPanel();
   }
 
@@ -942,8 +979,12 @@ export class CrownholdGame {
         u.selected = false;
       }
     }
-    if (count > 0) sound.playSelect();
-    else this.notify('No matching soldiers available.', 'warn');
+    if (count > 0) {
+      sound.playSelect();
+      this.emit('soldierSelected', { units: this.units.filter((u) => u.selected && u.hp > 0) });
+    } else {
+      this.notify('No matching soldiers available.', 'warn');
+    }
     this.ui.renderSelectionPanel();
   }
 
@@ -962,6 +1003,7 @@ export class CrownholdGame {
     if (sel.length === 0) return;
     stopUnits(sel, this.world);
     sound.playSelect();
+    this.emit('soldierCommanded', { command: 'stop', units: sel });
     this.notify(`${sel.length} soldier${sel.length === 1 ? '' : 's'} holding position.`, 'info', 1200);
     this.uiDirty = true;
   }
@@ -975,6 +1017,7 @@ export class CrownholdGame {
       sel[i].holdPosition = { x: sel[i].x, y: sel[i].y };
     }
     sound.playSelect();
+    this.emit('soldierCommanded', { command: 'hold', units: sel });
     this.uiDirty = true;
   }
 
@@ -983,6 +1026,7 @@ export class CrownholdGame {
     if (sel.length === 0) return;
     CombatSystem.orderDefend(sel, this.world);
     sound.playSelect();
+    this.emit('soldierCommanded', { command: 'defend', units: sel });
     this.notify(`${sel.length} soldier${sel.length === 1 ? '' : 's'} defending position.`, 'info', 1200);
     this.uiDirty = true;
   }
@@ -1008,7 +1052,10 @@ export class CrownholdGame {
         u.selected = false;
       }
     }
-    if (count > 0) sound.playSelect();
+    if (count > 0) {
+      sound.playSelect();
+      this.emit('soldierSelected', { units: this.units.filter((u) => u.selected && u.hp > 0) });
+    }
     this.ui.renderSelectionPanel();
   }
 
@@ -1036,6 +1083,7 @@ export class CrownholdGame {
       spawnParticles(this.particles, center.x, center.y, 8, '#cbb185', 30, 0.4, 2);
       spawnRipple(this.ripples, center.x, center.y, '#8ef08e');
       sound.playBuild();
+      this.emit('buildingPlaced', { building: b });
       this.notify(`${def.name} construction started.`, 'good', 1800);
 
       // Multi-place mode for Walls so players can draw defenses smoothly!
@@ -1096,6 +1144,7 @@ export class CrownholdGame {
         assignFormationMove(selectedUnits, wx, wy, this.world, this.buildings);
         spawnRipple(this.ripples, wx, wy, '#8ef08e');
         sound.playMove();
+        this.emit('soldierCommanded', { command: 'move', units: selectedUnits });
         this.setCommandMode(COMMAND_MODES.NORMAL);
       } else {
         this.notify('Tap passable land to move.', 'warn', 1400);
@@ -1127,6 +1176,7 @@ export class CrownholdGame {
         CombatSystem.orderPatrol(selectedUnits, wx, wy, this.world, this.buildings);
         spawnRipple(this.ripples, wx, wy, '#f2d06b');
         sound.playMove();
+        this.emit('soldierCommanded', { command: 'patrol', units: selectedUnits });
         this.setCommandMode(COMMAND_MODES.NORMAL);
       } else if (selectedUnits.length === 0) {
         this.setCommandMode(COMMAND_MODES.NORMAL);
@@ -1157,6 +1207,7 @@ export class CrownholdGame {
       }
       spawnRipple(this.ripples, soldier.x, soldier.y, '#f2d06b');
       sound.playSelect();
+      this.emit('soldierSelected', { units: [soldier] });
       this.ui.renderSelectionPanel();
       return;
     }
@@ -1173,6 +1224,7 @@ export class CrownholdGame {
       }
       spawnRipple(this.ripples, worker.x, worker.y, '#f2d06b');
       sound.playSelect();
+      this.emit('workerSelected', { worker });
       this.ui.renderSelectionPanel();
       return;
     }
@@ -1188,6 +1240,7 @@ export class CrownholdGame {
       const c = getBuildingCenter(building);
       spawnRipple(this.ripples, c.x, c.y, '#f2d06b');
       sound.playSelect();
+      this.emit('buildingSelected', { building });
       this.ui.renderSelectionPanel();
       return;
     }
@@ -1203,6 +1256,8 @@ export class CrownholdGame {
       const py = (ty + 0.5) * TILE_SIZE;
       spawnRipple(this.ripples, px, py, '#f2d06b');
       sound.playSelect();
+      const depRes = tile === TERRAIN.TREE ? 'wood' : tile === TERRAIN.ROCK ? 'stone' : 'gold';
+      this.emit('depositSelected', { tx, ty, resource: depRes });
       this.ui.renderSelectionPanel();
       return;
     }
@@ -1227,6 +1282,7 @@ export class CrownholdGame {
       assignFormationMove(selectedUnits, wx, wy, this.world, this.buildings);
       spawnRipple(this.ripples, wx, wy, '#8ef08e');
       sound.playMove();
+      this.emit('soldierCommanded', { command: 'move', units: selectedUnits });
       return;
     }
 
@@ -1268,6 +1324,7 @@ export class CrownholdGame {
       CombatSystem.orderAttackTarget(selectedUnits, enemy, this.world);
       spawnRipple(this.ripples, enemy.x, enemy.y - 4, '#ff7b6b');
       sound.playSword();
+      this.emit('soldierCommanded', { command: 'attack', units: selectedUnits });
       return;
     }
 
@@ -1277,6 +1334,7 @@ export class CrownholdGame {
       assignFormationMove(selectedUnits, wx, wy, this.world, this.buildings);
       spawnRipple(this.ripples, wx, wy, '#8ef08e');
       sound.playMove();
+      this.emit('soldierCommanded', { command: 'move', units: selectedUnits });
     }
   }
 
@@ -1287,6 +1345,7 @@ export class CrownholdGame {
     assignFormationMove(targets, c.x + 12, c.y + 52, this.world, this.buildings);
     spawnRipple(this.ripples, c.x + 12, c.y + 52, '#f2d06b');
     sound.playMove();
+    this.emit('soldierCommanded', { command: 'rally', units: targets });
   }
 
   orderAttackNearest() {
@@ -1340,6 +1399,7 @@ export class CrownholdGame {
     this.spendResources(def.cost);
     barracks.trainQueue.push(type);
     sound.playSelect();
+    this.emit('unitRecruited', { type });
     this.ui.showToast(`Training ${def.name}...`, 1100);
     this.ui.syncAll();
   }
@@ -1382,6 +1442,7 @@ export class CrownholdGame {
     this.spendResources(WORKER_CONFIG.cost);
     targetKeep.trainQueue.push('worker');
     sound.playSelect();
+    this.emit('unitRecruited', { type: 'worker' });
     this.ui.showToast('Recruiting Worker...', 1100);
     this.ui.syncAll();
   }
@@ -1479,6 +1540,7 @@ export class CrownholdGame {
 
     this.waveActive = true;
     sound.playHorn();
+    this.emit('waveSpawned', { waveNumber: waveIdx });
     this.ui.showToast(`Wave ${waveIdx}: ${label} approaching!`, 3200);
     this.ui.syncWaveBanner();
   }
@@ -1558,6 +1620,7 @@ export class CrownholdGame {
         );
         if (this.economy && added > 0) this.economy.recordFlow('gold', added, 0);
         sound.playCoin();
+        this.emit('waveCleared', { waveNumber: this.waveNumber });
         this.notify(`Wave ${this.waveNumber} cleared! +${reward} Gold`, 'good', 2800);
 
         if (this.waveNumber >= RAID_WAVES.length && !this.endlessMode && !this.victoryShown) {

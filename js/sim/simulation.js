@@ -1355,6 +1355,8 @@ export const UnitManager = {
               if (depositAmt > 0) {
                 game.resources[w.carrying] = cur + depositAmt;
                 if (game.economy && game.economy.recordFlow) game.economy.recordFlow(w.carrying, depositAmt, 0);
+                if (game.economy && game.economy.recordDelivery) game.economy.recordDelivery(w.carrying, depositAmt, w.workplaceId, game.time || 0);
+                if (typeof game.emit === 'function') game.emit('resourceDelivered', { resource: w.carrying, amount: depositAmt, buildingId: w.workplaceId });
                 if (game.markResourceFlash) game.markResourceFlash(w.carrying, 'gain');
                 if (popups) {
                   const lbl = `+${depositAmt} ${w.carrying}`;
