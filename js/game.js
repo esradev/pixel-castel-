@@ -942,7 +942,7 @@ export class CrownholdGame {
     // Explicit MOVE mode
     if (this.commandMode === COMMAND_MODES.MOVE) {
       if (selectedUnits.length > 0 && tile !== TERRAIN.WATER) {
-        assignFormationMove(selectedUnits, wx, wy);
+        assignFormationMove(selectedUnits, wx, wy, this.world, this.buildings);
         spawnRipple(this.ripples, wx, wy, '#8ef08e');
         sound.playMove();
         this.setCommandMode(COMMAND_MODES.NORMAL);
@@ -1060,7 +1060,7 @@ export class CrownholdGame {
 
     // 6. Tap empty land with soldiers selected -> Move in formation!
     if (selectedUnits.length > 0 && tile !== TERRAIN.WATER) {
-      assignFormationMove(selectedUnits, wx, wy);
+      assignFormationMove(selectedUnits, wx, wy, this.world, this.buildings);
       spawnRipple(this.ripples, wx, wy, '#8ef08e');
       sound.playMove();
       return;
@@ -1089,7 +1089,7 @@ export class CrownholdGame {
     const tx = Math.floor(wx / TILE_SIZE);
     const ty = Math.floor(wy / TILE_SIZE);
     if (this.world.getTile(tx, ty) !== TERRAIN.WATER) {
-      assignFormationMove(selectedUnits, wx, wy);
+      assignFormationMove(selectedUnits, wx, wy, this.world, this.buildings);
       spawnRipple(this.ripples, wx, wy, '#8ef08e');
       sound.playMove();
     }
@@ -1099,7 +1099,7 @@ export class CrownholdGame {
     const selected = this.units.filter((u) => u.selected && u.hp > 0);
     const targets = selected.length > 0 ? selected : this.units.filter((u) => u.team === 'player');
     const c = this.world.getKeepWorldCenter(this.buildings);
-    assignFormationMove(targets, c.x + 12, c.y + 52);
+    assignFormationMove(targets, c.x + 12, c.y + 52, this.world, this.buildings);
     spawnRipple(this.ripples, c.x + 12, c.y + 52, '#f2d06b');
     sound.playMove();
   }

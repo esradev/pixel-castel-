@@ -31,22 +31,27 @@
           <div class="res-item" data-res="wood" title="Wood — click to open Economy Overview">
             <img class="res-icon pixel-img" data-icon="wood" alt="Wood" />
             <span class="res-val-wrap"><span class="res-val" id="res-wood">150</span><span class="res-rate" id="rate-wood"></span></span>
+            <button type="button" class="hud-info-button" data-info-kind="resource" data-info-id="wood" aria-label="About wood">!</button>
           </div>
           <div class="res-item" data-res="stone" title="Stone — click to open Economy Overview">
             <img class="res-icon pixel-img" data-icon="stone" alt="Stone" />
             <span class="res-val-wrap"><span class="res-val" id="res-stone">50</span><span class="res-rate" id="rate-stone"></span></span>
+            <button type="button" class="hud-info-button" data-info-kind="resource" data-info-id="stone" aria-label="About stone">!</button>
           </div>
           <div class="res-item" data-res="food" title="Food — click to open Economy Overview">
             <img class="res-icon pixel-img" data-icon="food" alt="Food" />
             <span class="res-val-wrap"><span class="res-val" id="res-food">100</span><span class="res-rate" id="rate-food"></span></span>
+            <button type="button" class="hud-info-button" data-info-kind="resource" data-info-id="food" aria-label="About food">!</button>
           </div>
           <div class="res-item" data-res="gold" title="Gold — click to open Economy Overview">
             <img class="res-icon pixel-img" data-icon="gold" alt="Gold" />
             <span class="res-val-wrap"><span class="res-val" id="res-gold">50</span><span class="res-rate" id="rate-gold"></span></span>
+            <button type="button" class="hud-info-button" data-info-kind="resource" data-info-id="gold" aria-label="About gold">!</button>
           </div>
           <div class="res-item res-extra" title="Population (used / capacity)">
             <img class="res-icon pixel-img" data-icon="pop" alt="Population" />
             <span class="res-val" id="res-pop">3/3</span>
+            <button type="button" class="hud-info-button" data-info-kind="resource" data-info-id="pop" aria-label="About population">!</button>
           </div>
           <div class="res-item res-extra" title="Available / Total Workers">
             <img class="res-icon pixel-img" data-icon="worker" alt="Workers" />
@@ -174,6 +179,17 @@
           <div id="modal-stats" class="modal-stats"></div>
           <div id="modal-actions" class="modal-actions"></div>
         </div>
+      </div>
+      <div id="info-modal" class="info-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
+        <section class="info-modal-card">
+          <button type="button" class="info-modal-close" data-info-close aria-label="Close information">×</button>
+          <div class="info-modal-heading">
+            <img class="info-modal-icon pixel-img" alt="" />
+            <h2 class="info-modal-title" id="info-modal-title"></h2>
+          </div>
+          <p class="info-modal-description"></p>
+          <div class="info-modal-stats"></div>
+        </section>
       </div>
     </div>
 

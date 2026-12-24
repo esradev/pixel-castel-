@@ -4,8 +4,6 @@
 
 import {
   BUILDING_DEFS,
-  MAP_COLS,
-  MAP_ROWS,
   TILE_SIZE,
   WORKER_CONFIG,
   WORLD_HEIGHT,
@@ -14,6 +12,7 @@ import {
 import { spawnDust, spawnParticles, spawnPopup } from './entities.js';
 import { sound } from './audio.js';
 import { PRODUCTION_TABLES, ResourceManager, StorageManager } from './economy.js';
+import { canOccupyPosition, findGridPath } from './pathfinding.js';
 
 let nextWorkerId = 1;
 
@@ -61,6 +60,7 @@ export function createWorker(x, y) {
     variant: idNum % 3,
     x,
     y,
+    collisionRadius: 5,
     facing: idNum % 2 === 0 ? 1 : -1,
     selected: false,
     state: WORKER_STATES.IDLE,
@@ -78,7 +78,8 @@ export function createWorker(x, y) {
     animTimer: Math.random() * 2.0,
     idlePhase: Math.random() * Math.PI * 2,
     dustTimer: 0.3,
-    path: [], // array of {x, y} world waypoints from BFS
+    path: [], // array of {x, y} world waypoints
+    pathFailed: false,
     targetX: x,
     targetY: y,
     // Economy employment fields
@@ -93,6 +94,7 @@ export function createWorker(x, y) {
     workTimer: 0,
     restTimer: 0,
     stuckTimer: 0,
+    routeWarningShown: false,
     lastPosX: x,
     lastPosY: y,
   };
@@ -185,79 +187,6 @@ export function getWorkerStatusInfo(worker, buildings) {
 // ============================================================
 // LIGHTWEIGHT GRID BFS PATHFINDER (avoids water, buildings & walls)
 // ============================================================
-function findTilePath(world, buildings, startTx, startTy, goalTx, goalTy, allowGoalAdjacent = true) {
-  const clampX = (x) => Math.max(0, Math.min(MAP_COLS - 1, x));
-  const clampY = (y) => Math.max(0, Math.min(MAP_ROWS - 1, y));
-  const sx = clampX(startTx);
-  const sy = clampY(startTy);
-  const gx = clampX(goalTx);
-  const gy = clampY(goalTy);
-
-  if (sx === gx && sy === gy) return [{ x: (gx + 0.5) * TILE_SIZE, y: (gy + 0.5) * TILE_SIZE }];
-
-  const visited = new Uint8Array(MAP_COLS * MAP_ROWS);
-  const parent = new Int16Array(MAP_COLS * MAP_ROWS).fill(-1);
-  const queueX = [sx];
-  const queueY = [sy];
-  visited[sy * MAP_COLS + sx] = 1;
-
-  const dirs = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ];
-
-  let foundIdx = -1;
-  let head = 0;
-
-  while (head < queueX.length) {
-    const cx = queueX[head];
-    const cy = queueY[head];
-    head++;
-
-    if (cx === gx && cy === gy) {
-      foundIdx = cy * MAP_COLS + cx;
-      break;
-    }
-    if (allowGoalAdjacent && Math.abs(cx - gx) <= 1 && Math.abs(cy - gy) <= 1 && !world.isTileBlockedForWalk(cx, cy, buildings)) {
-      if (Math.hypot(cx - gx, cy - gy) <= 1.45) {
-        foundIdx = cy * MAP_COLS + cx;
-        break;
-      }
-    }
-
-    for (let i = 0; i < 4; i++) {
-      const nx = cx + dirs[i][0];
-      const ny = cy + dirs[i][1];
-      if (nx < 0 || ny < 0 || nx >= MAP_COLS || ny >= MAP_ROWS) continue;
-      const idx = ny * MAP_COLS + nx;
-      if (visited[idx]) continue;
-      // Allow stepping off start tile even if slightly overlapping a building edge
-      if (world.isTileBlockedForWalk(nx, ny, buildings) && !(nx === gx && ny === gy)) continue;
-      visited[idx] = 1;
-      parent[idx] = cy * MAP_COLS + cx;
-      queueX.push(nx);
-      queueY.push(ny);
-    }
-  }
-
-  if (foundIdx === -1) {
-    return [{ x: (gx + 0.5) * TILE_SIZE, y: (gy + 0.5) * TILE_SIZE }];
-  }
-
-  const path = [];
-  let cur = foundIdx;
-  while (cur !== -1 && cur !== sy * MAP_COLS + sx) {
-    const px = cur % MAP_COLS;
-    const py = Math.floor(cur / MAP_COLS);
-    path.push({ x: (px + 0.5) * TILE_SIZE, y: (py + 0.5) * TILE_SIZE });
-    cur = parent[cur];
-  }
-  path.reverse();
-  return path;
-}
-
 // Pick a clean walkable perimeter work spot around a building
 function getPerimeterSlot(b, slotIndex) {
   const x0 = b.tx * TILE_SIZE;
@@ -302,18 +231,22 @@ function getMaterialDepotSpot(buildings, material = 'wood') {
 }
 
 export function setWorkerPathTo(worker, world, buildings, destX, destY) {
-  const stx = Math.floor(worker.x / TILE_SIZE);
-  const sty = Math.floor(worker.y / TILE_SIZE);
-  const gtx = Math.floor(destX / TILE_SIZE);
-  const gty = Math.floor(destY / TILE_SIZE);
-  const p = findTilePath(world, buildings, stx, sty, gtx, gty, true);
-  if (p.length > 0) {
-    // Refine final waypoint to exact perimeter offset
+  const p = findGridPath(world, buildings, worker.x, worker.y, destX, destY);
+  if (!p) {
+    worker.path = [];
+    worker.pathFailed = true;
+    worker.targetX = destX;
+    worker.targetY = destY;
+    return false;
+  }
+  if (p.length > 0 && canOccupyPosition(world, buildings, destX, destY, worker.collisionRadius)) {
     p[p.length - 1] = { x: destX, y: destY };
   }
   worker.path = p;
+  worker.pathFailed = false;
   worker.targetX = destX;
   worker.targetY = destY;
+  return true;
 }
 
 export function releaseWorkerTask(worker, world = null) {
@@ -499,8 +432,14 @@ export function assignWorkerToBuilding(game, worker, building, kind = 'build') {
   }
 }
 
-function stepAlongPath(worker, dt, speed, workers, particles) {
+function stepAlongPath(worker, dt, speed, workers, particles, world, buildings) {
+  if (worker.pathFailed) return false;
   if (!worker.path || worker.path.length === 0) return true;
+  const nextWaypoint = worker.path[0];
+  if (!canOccupyPosition(world, buildings, nextWaypoint.x, nextWaypoint.y, worker.collisionRadius)) {
+    setWorkerPathTo(worker, world, buildings, worker.targetX, worker.targetY);
+    if (worker.pathFailed || worker.path.length === 0) return !worker.pathFailed;
+  }
   const wp = worker.path[0];
   const dx = wp.x - worker.x;
   const dy = wp.y - worker.y;
@@ -528,8 +467,16 @@ function stepAlongPath(worker, dt, speed, workers, particles) {
     }
   }
 
-  worker.x = Math.max(12, Math.min(WORLD_WIDTH - 12, worker.x + vx * dt));
-  worker.y = Math.max(14, Math.min(WORLD_HEIGHT - 12, worker.y + vy * dt));
+  const nextX = Math.max(12, Math.min(WORLD_WIDTH - 12, worker.x + vx * dt));
+  const nextY = Math.max(14, Math.min(WORLD_HEIGHT - 12, worker.y + vy * dt));
+  const noWorkerOverlap = workers.every((other) => {
+    if (other.id === worker.id) return true;
+    return Math.hypot(other.x - nextX, other.y - nextY) >= 10;
+  });
+  if (noWorkerOverlap && canOccupyPosition(world, buildings, nextX, nextY, worker.collisionRadius)) {
+    worker.x = nextX;
+    worker.y = nextY;
+  }
   if (Math.abs(vx) > 2) worker.facing = vx >= 0 ? 1 : -1;
   worker.animTimer += dt * 7.5;
 
@@ -548,8 +495,8 @@ function pickBestApproachPoint(tx, ty, workerX, workerY) {
   const dy = workerY - cy;
   const d = Math.hypot(dx, dy) || 1;
   return {
-    x: cx + (dx / d) * 14,
-    y: cy + (dy / d) * 14,
+    x: cx + (dx / d) * 22,
+    y: cy + (dy / d) * 22,
     face: cx >= workerX ? 1 : -1,
   };
 }
@@ -596,15 +543,19 @@ function assignNextResourceJob(game, w, workB) {
     return true;
   }
 
-  const candidate = game.world.findBestAvailableNode(
+  const nearby = game.world.getNearbyDeposits(
     table.depositTerrain,
     workB.tx,
     workB.ty,
     workB.width,
     workB.height,
-    table.radiusTiles,
-    w.id
+    table.radiusTiles
   );
+  const candidate = nearby.find((node) => {
+    if (node.reservedBy && node.reservedBy !== w.id) return false;
+    const approach = pickBestApproachPoint(node.tx, node.ty, w.x, w.y);
+    return Boolean(findGridPath(game.world, game.buildings, w.x, w.y, approach.x, approach.y));
+  });
 
   if (!candidate) {
     // No unreserved non-depleted resource node nearby — return to workplace and mark status
@@ -616,7 +567,14 @@ function assignNextResourceJob(game, w, workB) {
       workB.height,
       table.radiusTiles
     );
-    w.waitingReason = allNearby.length > 0 ? 'Waiting for free resource' : table.missingReason;
+    const unreserved = allNearby.some((node) => !node.reservedBy || node.reservedBy === w.id);
+    w.waitingReason = allNearby.length > 0
+      ? unreserved ? 'No reachable resource nearby' : 'Waiting for free resource'
+      : table.missingReason;
+    if (unreserved && !w.routeWarningShown && game.notify) {
+      game.notify('No reachable resource node nearby.', 'warn', 2200);
+      w.routeWarningShown = true;
+    }
     w.state = WORKER_STATES.RESTING;
     w.restTimer = 2.0;
     const slot = getPerimeterSlot(workB, w.slotIndex);
@@ -632,6 +590,7 @@ function assignNextResourceJob(game, w, workB) {
   }
 
   const info = game.world.getNodeInfo(candidate.tx, candidate.ty);
+  w.routeWarningShown = false;
   const approach = pickBestApproachPoint(candidate.tx, candidate.ty, w.x, w.y);
   w.targetDeposit = {
     tx: candidate.tx,
@@ -657,6 +616,20 @@ export function updateWorkers(game, dt) {
 
   for (let i = 0; i < workers.length; i++) {
     const w = workers[i];
+
+    if (w.pathFailed) {
+      w.pathFailed = false;
+      w.path = [];
+      w.waitingReason = 'No reachable route';
+      if (game.notify) game.notify('A worker cannot reach its destination.', 'warn', 2200);
+      if (w.workplaceId) {
+        w.state = WORKER_STATES.WAITING_STORAGE_FULL;
+        w.idleTimer = 2;
+      } else {
+        w.state = WORKER_STATES.IDLE;
+        w.taskBuildingId = null;
+      }
+    }
 
     // Blink animation
     w.blinkTimer -= dt;
@@ -751,7 +724,7 @@ export function updateWorkers(game, dt) {
       }
 
       case WORKER_STATES.RETURNING_HOME: {
-        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed * 0.72, workers, particles);
+        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed * 0.72, workers, particles, world, buildings);
         if (arrived) {
           w.state = WORKER_STATES.IDLE;
           w.animTimer = 0;
@@ -761,7 +734,7 @@ export function updateWorkers(game, dt) {
       }
 
       case WORKER_STATES.WALKING_TO_MATERIAL: {
-        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed, workers, particles);
+        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed, workers, particles, world, buildings);
         if (arrived) {
           w.state = WORKER_STATES.COLLECTING_MATERIAL;
           w.collectTimer = 0.45;
@@ -785,7 +758,7 @@ export function updateWorkers(game, dt) {
       }
 
       case WORKER_STATES.WALKING_TO_CONSTRUCTION: {
-        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.carrySpeed, workers, particles);
+        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.carrySpeed, workers, particles, world, buildings);
         if (arrived && taskB) {
           w.carrying = null;
           w.state = WORKER_STATES.BUILDING;
@@ -800,7 +773,7 @@ export function updateWorkers(game, dt) {
       }
 
       case WORKER_STATES.WALKING_TO_REPAIR: {
-        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.carrySpeed, workers, particles);
+        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.carrySpeed, workers, particles, world, buildings);
         if (arrived && taskB) {
           w.carrying = null;
           w.state = WORKER_STATES.REPAIRING;
@@ -858,7 +831,7 @@ export function updateWorkers(game, dt) {
           w.state = WORKER_STATES.RETURNING_HOME;
           break;
         }
-        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed, workers, particles);
+        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed, workers, particles, world, buildings);
         // Stuck recovery while walking to workplace
         if (Math.hypot(w.x - w.lastPosX, w.y - w.lastPosY) < 0.8) {
           w.stuckTimer = (w.stuckTimer || 0) + dt;
@@ -891,7 +864,7 @@ export function updateWorkers(game, dt) {
           assignNextResourceJob(game, w, workB);
           break;
         }
-        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed, workers, particles);
+        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.speed, workers, particles, world, buildings);
         // Stuck recovery during travel
         if (Math.hypot(w.x - w.lastPosX, w.y - w.lastPosY) < 0.8) {
           w.stuckTimer = (w.stuckTimer || 0) + dt;
@@ -1027,7 +1000,7 @@ export function updateWorkers(game, dt) {
       }
 
       case WORKER_STATES.RETURNING_TO_STORAGE: {
-        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.carrySpeed, workers, particles);
+        const arrived = stepAlongPath(w, dt, WORKER_CONFIG.carrySpeed, workers, particles, world, buildings);
         if (Math.hypot(w.x - w.lastPosX, w.y - w.lastPosY) < 0.8) {
           w.stuckTimer = (w.stuckTimer || 0) + dt;
           if (w.stuckTimer > 2.5) {

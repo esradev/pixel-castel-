@@ -46,12 +46,15 @@ export class ManagementPanels {
         <button type="button" class="wood-btn royal small" id="army-train-sword" ${canSword ? '' : 'disabled'}>
           <img class="btn-icon pixel-img" src="${this.sprites.icons.swordsman}" alt="" />+ Swordsman (${UNIT_DEFS.swordsman.cost.food}F ${UNIT_DEFS.swordsman.cost.gold}G)
         </button>
+        <button type="button" class="item-info-button" data-info-kind="unit" data-info-id="swordsman" aria-label="About swordsmen">!</button>
         <button type="button" class="wood-btn royal small" id="army-train-archer" ${canArcher ? '' : 'disabled'}>
           <img class="btn-icon pixel-img" src="${this.sprites.icons.archer}" alt="" />+ Archer (${UNIT_DEFS.archer.cost.food}F ${UNIT_DEFS.archer.cost.gold}G)
         </button>
+        <button type="button" class="item-info-button" data-info-kind="unit" data-info-id="archer" aria-label="About archers">!</button>
         <button type="button" class="wood-btn small" id="army-train-guard" ${canGuard ? '' : 'disabled'}>
           <img class="btn-icon pixel-img" src="${this.sprites.icons.royal_guard || this.sprites.icons.swordsman}" alt="" />+ Guard (${UNIT_DEFS.royal_guard.cost.food}F ${UNIT_DEFS.royal_guard.cost.gold}G)
         </button>
+        <button type="button" class="item-info-button" data-info-kind="unit" data-info-id="royal_guard" aria-label="About Royal Guards">!</button>
         <button type="button" class="wood-btn small" id="army-sel-all">Select All</button>
         <button type="button" class="wood-btn small" id="army-sel-vis">Select Visible</button>
         <button type="button" class="wood-btn small" id="army-cmd-move"><img class="btn-icon pixel-img" src="${this.sprites.icons.move}" alt="" />Move</button>
@@ -104,7 +107,7 @@ export class ManagementPanels {
           <div class="worker-row">
             <img class="pixel-img worker-row-icon" src="${this.sprites.icons.worker}" alt="" />
             <div class="worker-row-meta">
-              <strong>${w.name} <span class="sel-id">(${w.id})</span></strong>
+              <strong>${w.name}</strong>
               <span>${info.status} · ${info.task}</span>
             </div>
             <div class="worker-row-actions">

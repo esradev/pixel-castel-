@@ -507,7 +507,7 @@ export class WorldMap {
       if (mapId === 'snow' && d.kind === 'haystack') return false;
       const t = this.getTile(Math.floor(d.x / TILE_SIZE), Math.floor(d.y / TILE_SIZE));
       return t !== TERRAIN.WATER;
-    });
+    }).map((decoration) => ({ ...decoration, solid: false, collisionRadius: 0 }));
   }
 
   getRoadMask(x, y) {
@@ -521,10 +521,11 @@ export class WorldMap {
 
   isTileBlockedForWalk(tx, ty, buildings) {
     const t = this.getTile(tx, ty);
-    if (t === TERRAIN.WATER) return true;
+    if (t === TERRAIN.WATER || t === TERRAIN.TREE || t === TERRAIN.ROCK || t === TERRAIN.GOLD) return true;
     for (let i = 0; i < buildings.length; i++) {
       const b = buildings[i];
       if (b.hp <= 0) continue;
+      if (b.type === 'gate' && b.gateOpen) continue;
       if (tx >= b.tx && tx < b.tx + b.width && ty >= b.ty && ty < b.ty + b.height) {
         return true;
       }
