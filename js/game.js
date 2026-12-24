@@ -57,6 +57,7 @@ import {
   WorkplaceManager,
 } from './economy.js';
 import { spawnParticles, spawnPopup, spawnRipple, updateEffects } from './entities.js';
+import { createMovementGrid } from './movement.js';
 import { Renderer } from './renderer.js';
 import { InputController } from './input.js';
 import { UIController } from './ui.js';
@@ -1308,8 +1309,10 @@ export class CrownholdGame {
     this.world.update(dt);
     updateBuildings(this, dt);
     if (this.economy) this.economy.update(this, dt);
-    updateWorkers(this, dt);
-    updateUnits(this, dt);
+    const movementGrid = createMovementGrid(this.workers.concat(this.units));
+    updateWorkers(this, dt, movementGrid);
+    updateUnits(this, dt, movementGrid);
+    movementGrid.finish();
     updateEffects(this.particles, this.popups, this.ripples, dt, this.corpses);
 
     if (this.isTitleMode) return;

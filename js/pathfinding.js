@@ -135,3 +135,15 @@ export function canOccupyPosition(world, buildings, x, y, radius = 6) {
   }
   return true;
 }
+
+export function canTraverseSegment(world, buildings, startX, startY, endX, endY, radius = 6) {
+  const distance = Math.hypot(endX - startX, endY - startY);
+  const steps = Math.max(1, Math.ceil(distance / (TILE_SIZE / 4)));
+  for (let i = 1; i <= steps; i++) {
+    const progress = i / steps;
+    const x = startX + (endX - startX) * progress;
+    const y = startY + (endY - startY) * progress;
+    if (!canOccupyPosition(world, buildings, x, y, radius)) return false;
+  }
+  return true;
+}
