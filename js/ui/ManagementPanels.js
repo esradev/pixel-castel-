@@ -21,6 +21,8 @@ import {
   translateDynamicText,
 } from '../i18n.js';
 
+import { getWorkerSpriteKey } from './SelectionPanel.js';
+
 export class ManagementPanels {
   constructor(game, sprites) {
     this.game = game;
@@ -48,7 +50,7 @@ export class ManagementPanels {
     const nGuard = getUnitName('royal_guard');
     container.innerHTML = `
       <div class="sheet-grid compact-5">
-        <div class="stat-tile icon-stat-tile" data-tooltip="${getUnitName('king')}"><img class="stat-icon pixel-img" src="${ic.crown}" alt="" /><div class="stat-value">${king ? '1' : '0'}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="${getUnitName('king')}"><img class="stat-icon pixel-img" src="${ic.king || ic.crown}" alt="" /><div class="stat-value">${king ? '1' : '0'}</div></div>
         <div class="stat-tile icon-stat-tile" data-tooltip="${nGuard}"><img class="stat-icon pixel-img" src="${ic.royal_guard || ic.shield}" alt="" /><div class="stat-value">${guards}</div></div>
         <div class="stat-tile icon-stat-tile" data-tooltip="${nSword}"><img class="stat-icon pixel-img" src="${ic.swordsman}" alt="" /><div class="stat-value">${swords + elite}</div></div>
         <div class="stat-tile icon-stat-tile" data-tooltip="${nArcher}"><img class="stat-icon pixel-img" src="${ic.archer}" alt="" /><div class="stat-value">${archers}</div></div>
@@ -124,16 +126,16 @@ export class ManagementPanels {
     const listHtml = g.workers
       .map((w) => {
         const info = getWorkerStatusInfo(w, g.buildings);
+        const wSpriteKey = getWorkerSpriteKey(w, g.buildings);
         return `
           <div class="worker-row">
-            <img class="pixel-img worker-row-icon" src="${ic.worker}" alt="" />
+            <img class="pixel-img worker-row-icon" src="${ic[wSpriteKey] || ic.worker}" alt="" />
             <div class="worker-row-meta">
               <strong>${w.name}</strong>
-              <span>${getStatusLabel(info.status)}</span>
             </div>
             <div class="worker-row-actions">
               <button type="button" class="sel-icon-btn is-icon-only is-mini" data-sel-worker="${w.id}" data-tooltip="${t('select')}" aria-label="${t('select')}"><img class="pixel-img" src="${ic.selectVisible}" alt="" /></button>
-              <button type="button" class="sel-icon-btn is-icon-only is-mini is-danger" data-cancel-worker="${w.id}" data-tooltip="${t('stop')}" aria-label="${t('stop')}" ${info.busy ? '' : 'disabled'}><img class="pixel-img" src="${ic.stop}" alt="" /></button>
+              ${info.busy ? `<button type="button" class="sel-icon-btn is-icon-only is-mini is-danger" data-cancel-worker="${w.id}" data-tooltip="${t('stop')}" aria-label="${t('stop')}"><img class="pixel-img" src="${ic.stop}" alt="" /></button>` : ''}
             </div>
           </div>
         `;
@@ -141,12 +143,11 @@ export class ManagementPanels {
       .join('');
 
     container.innerHTML = `
-      <div class="sheet-grid compact-5">
+      <div class="sheet-grid compact-4">
         <div class="stat-tile icon-stat-tile" data-tooltip="${t('totalWorkers')}"><img class="stat-icon pixel-img" src="${ic.worker}" alt="" /><div class="stat-value">${sum.total}</div></div>
         <div class="stat-tile icon-stat-tile" data-tooltip="${t('freeWorkers')}"><img class="stat-icon pixel-img" src="${ic.check}" alt="" /><div class="stat-value">${sum.available}</div></div>
-        <div class="stat-tile icon-stat-tile" data-tooltip="${t('employed')}"><img class="stat-icon pixel-img" src="${ic.axe}" alt="" /><div class="stat-value">${sum.employed}</div></div>
-        <div class="stat-tile icon-stat-tile" data-tooltip="${t('hauling')}"><img class="stat-icon pixel-img" src="${ic.box}" alt="" /><div class="stat-value">${sum.transporting}</div></div>
-        <div class="stat-tile icon-stat-tile" data-tooltip="${t('buildingRepairing')}"><img class="stat-icon pixel-img" src="${ic.hammer}" alt="" /><div class="stat-value">${sum.constructing + sum.repairing}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="${t('employed')}"><img class="stat-icon pixel-img" src="${ic.woodcutter_unit || ic.axe}" alt="" /><div class="stat-value">${sum.employed}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="${t('buildingRepairing')}"><img class="stat-icon pixel-img" src="${ic.builder_unit || ic.hammer}" alt="" /><div class="stat-value">${sum.constructing + sum.repairing}</div></div>
       </div>
       <div class="sheet-actions icon-action-strip">
         <button type="button" class="sel-icon-btn is-recruit ${canRecruit ? 'is-royal' : ''}" id="wk-recruit" data-tooltip="${t('recruitWorker')}" aria-label="${t('recruitWorker')}" ${canRecruit ? '' : 'disabled'}>
@@ -253,14 +254,19 @@ export class ManagementPanels {
       ${warnings.length > 0 ? `<div class="econ-warn-bar" style="margin-top:6px"><img class="pixel-img" src="${ic.warn}" alt="" />${t('economyAlerts', { count: warnings.length, name: warnings[0].name, reason: translateDynamicText(warnings[0].reason) })}</div>` : ''}
       <div class="econ-wp-list">${wpHtml}</div>
       <div class="sheet-actions icon-action-strip" style="margin-top:8px">
-        <button type="button" class="sel-icon-btn is-icon-only" id="k-center" data-tooltip="${t('centerKeep')}" aria-label="${t('centerKeep')}"><img class="pixel-img" src="${ic.home}" alt="" /></button>
-        ${market ? `<button type="button" class="sel-icon-btn is-icon-only is-royal" id="k-market" data-tooltip="${t('openMarket')}" aria-label="${t('openMarket')}"><img class="pixel-img" src="${ic.market}" alt="" /></button>` : ''}
+        <button type="button" class="sel-icon-btn is-icon-only" id="k-center" data-tooltip="${t('centerKeep')}" aria-label="${t('centerKeep')}"><img class="pixel-img" src="${ic.keep || ic.home}" alt="" /></button>
+        <button type="button" class="sel-icon-btn is-icon-only" id="k-map" data-tooltip="${t('map')}" aria-label="${t('map')}"><img class="pixel-img" src="${ic.map}" alt="" /></button>
+        ${market ? `<button type="button" class="sel-icon-btn is-icon-only is-royal" id="k-market" data-tooltip="${t('openMarket')}" aria-label="${t('openMarket')}"><img class="pixel-img" src="${ic.market}" alt="" /></button>` : `<button type="button" class="sel-icon-btn is-icon-only" id="k-build-market" data-tooltip="${getBuildingName('market')}" aria-label="${getBuildingName('market')}"><img class="pixel-img" src="${ic.market}" alt="" /></button>`}
         <button type="button" class="sel-icon-btn is-icon-only ${g.autoRepairEnabled ? 'is-royal is-active' : ''}" id="k-autorepair" data-tooltip="${g.autoRepairEnabled ? t('autoRepairOn') : t('autoRepairOff')}" aria-label="${t('autoRepair')}"><img class="pixel-img" src="${ic.autoRepair}" alt="" /></button>
         <button type="button" class="sel-icon-btn is-icon-only is-danger" id="k-restart" data-tooltip="${t('restart')}" aria-label="${t('restart')}"><img class="pixel-img" src="${ic.restart}" alt="" /></button>
       </div>
     `;
 
     document.getElementById('k-center').addEventListener('click', () => { g.centerOnKeep(); closeSheet(); });
+    const kMap = document.getElementById('k-map');
+    if (kMap && g.ui && typeof g.ui.toggleSheet === 'function') {
+      kMap.addEventListener('click', () => g.ui.toggleSheet('map'));
+    }
     const kMarket = document.getElementById('k-market');
     if (kMarket && market) {
       kMarket.addEventListener('click', () => {
@@ -270,6 +276,13 @@ export class ManagementPanels {
         g.camera.y = (market.ty + market.height * 0.5) * TILE_SIZE;
         g.clampCamera();
         closeSheet();
+      });
+    }
+    const kBuildMarket = document.getElementById('k-build-market');
+    if (kBuildMarket) {
+      kBuildMarket.addEventListener('click', () => {
+        closeSheet();
+        g.openMarketOrBuild();
       });
     }
     document.getElementById('k-autorepair').addEventListener('click', () => {

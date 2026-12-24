@@ -39,9 +39,16 @@ export class AdvisorManager {
       this.dismissedUntil.clear();
       this.current = null;
       this.lastChangeAt = 0;
-      this.evaluate(true);
+      this.syncActivationState(true);
     });
-    sub('gameLoaded', () => this.evaluate(true));
+    sub('gameLoaded', () => this.syncActivationState(true));
+    sub('tutorialFinished', () => this.syncActivationState(true));
+    sub('tutorialNotRunning', () => this.syncActivationState(true));
+    sub('tutorialStateChanged', () => this.syncActivationState(false));
+    sub('tutorialRestarted', () => {
+      this.dismissedUntil.clear();
+      this.deactivate();
+    });
     sub('buildingPlaced', trigger);
     sub('workerAssigned', trigger);
     sub('resourceDelivered', trigger);
@@ -56,7 +63,7 @@ export class AdvisorManager {
 
     if (typeof setInterval === 'function' && !this.evalTimer) {
       this.evalTimer = setInterval(() => {
-        if (this.game && !this.game.isTitleMode && this.game.state === 'PLAYING') {
+        if (this.game && !this.game.isTitleMode && this.game.state === 'PLAYING' && this.isActivated()) {
           this.evaluate(false);
         }
       }, EVAL_INTERVAL_MS);
@@ -88,14 +95,52 @@ export class AdvisorManager {
     return Boolean(this.settings.get('advisorEnabled'));
   }
 
+  isActivated() {
+    return Boolean(this.settings.canActivateAdvisor());
+  }
+
+  deactivate() {
+    this.current = null;
+    this.candidates = [];
+    this.worldHighlight = null;
+    this.settings.set('advisorActivated', false);
+    if (this.panel) this.panel.hide();
+  }
+
+  syncActivationState(forceEvaluate = false) {
+    const canActivate = this.settings.canActivateAdvisor();
+    if (!canActivate) {
+      this.deactivate();
+      return false;
+    }
+    this.settings.set('advisorActivated', true);
+    if (forceEvaluate || !this.current) {
+      this.evaluate(true);
+    } else if (this.panel) {
+      this.panel.render();
+    }
+    return true;
+  }
+
   setEnabled(enabled) {
     this.settings.set('advisorEnabled', Boolean(enabled));
-    if (enabled) this.evaluate(true);
-    if (this.panel) this.panel.render();
+    this.syncActivationState(Boolean(enabled));
   }
 
   evaluate(force = false, now = Date.now()) {
-    // Always evaluate in background even when panel is disabled/hidden
+    // Strictly remain inactive until tutorial is completed, skipped, or disabled
+    if (!this.settings.canActivateAdvisor()) {
+      // Allow background candidate evaluation ONLY when advisor itself is simply disabled after tutorial
+      const st = this.settings.get('tutorialStatus');
+      const tutorialDone = st === 'completed' || st === 'skipped' || (!this.settings.get('autoTutorial') && st === 'not_started');
+      if (!tutorialDone) {
+        this.current = null;
+        this.candidates = [];
+        if (this.panel) this.panel.hide();
+        return null;
+      }
+    }
+
     const all = evaluateAdvisorRules(this.game);
     const active = all.filter((r) => {
       const until = this.dismissedUntil.get(r.id) || 0;

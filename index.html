@@ -90,7 +90,7 @@
       <!-- Minimal Buttonless Corner Camera Controls (Keep, Zoom In, Zoom Out) -->
       <div id="camera-controls" class="camera-controls is-hidden" aria-label="Camera controls">
         <button type="button" class="cam-btn" id="btn-center-keep" data-tooltip="Keep" data-i18n-tooltip="keep" aria-label="Keep">
-          <img class="cam-icon pixel-img" data-icon="home" alt="" />
+          <img class="cam-icon pixel-img" data-icon="keep" alt="" />
         </button>
         <button type="button" class="cam-btn" id="btn-zoom-in" data-tooltip="Zoom In" data-i18n-tooltip="zoomIn" aria-label="Zoom In">
           <img class="cam-icon pixel-img" data-icon="zoomIn" alt="" />
@@ -100,12 +100,8 @@
         </button>
       </div>
 
-      <!-- Buttonless Icon-First Primary Navigation Dock -->
+      <!-- Buttonless Icon-First Primary Navigation Dock (5 core categories, actual in-game artwork) -->
       <nav id="hud-bottom" class="hud-bottom icon-dock is-hidden" aria-label="Primary controls">
-        <button type="button" class="dock-btn icon-only" data-tab="kingdom" data-tooltip="Kingdom" data-i18n-tooltip="kingdom" aria-label="Kingdom">
-          <img class="dock-icon pixel-img" data-icon="crown" alt="" />
-          <span class="dock-badge is-hidden" id="badge-kingdom"></span>
-        </button>
         <button type="button" class="dock-btn icon-only" data-tab="build" data-tooltip="Buildings" data-i18n-tooltip="buildings" aria-label="Buildings">
           <img class="dock-icon pixel-img" data-icon="house" alt="" />
         </button>
@@ -114,14 +110,12 @@
           <span class="dock-badge is-hidden" id="badge-workers"></span>
         </button>
         <button type="button" class="dock-btn icon-only" data-tab="army" data-tooltip="Army" data-i18n-tooltip="army" aria-label="Army">
-          <img class="dock-icon pixel-img" data-icon="attack" alt="" />
+          <img class="dock-icon pixel-img" data-icon="swordsman" alt="" />
           <span class="dock-badge is-hidden" id="badge-army"></span>
         </button>
-        <button type="button" class="dock-btn icon-only" id="btn-dock-market" data-tooltip="Market" data-i18n-tooltip="market" aria-label="Market">
-          <img class="dock-icon pixel-img" data-icon="market" alt="" />
-        </button>
-        <button type="button" class="dock-btn icon-only" data-tab="map" data-tooltip="Map" data-i18n-tooltip="map" aria-label="Map">
-          <img class="dock-icon pixel-img" data-icon="map" alt="" />
+        <button type="button" class="dock-btn icon-only" data-tab="kingdom" data-tooltip="Kingdom" data-i18n-tooltip="kingdom" aria-label="Kingdom">
+          <img class="dock-icon pixel-img" data-icon="keep" alt="" />
+          <span class="dock-badge is-hidden" id="badge-kingdom"></span>
         </button>
         <button type="button" class="dock-btn icon-only" data-tab="settings" data-tooltip="Settings" data-i18n-tooltip="settings" aria-label="Settings">
           <img class="dock-icon pixel-img" data-icon="settings" alt="" />

@@ -24,6 +24,13 @@ import { createBiomeSprites } from './biomeSprites.js';
 import { createEconomySprites } from './economySprites.js';
 import { createBuildingSpriteBundle } from './art/buildingAssembler.js';
 import { createExtraUIIcons } from './art/icons.js';
+import {
+  createUIArtworkIcons,
+  renderBuildingIcon,
+  renderNodeIcon,
+  renderResourceIcon,
+  renderUnitIcon,
+} from './art/uiArt.js';
 
 const R = RAMPS;
 
@@ -1478,6 +1485,19 @@ export function createSpriteLibrary() {
     icons: {},
   };
 
-  sprites.icons = { ...buildIcons(sprites), ...econ.icons, ...createExtraUIIcons() };
+  const uiArtwork = createUIArtworkIcons(sprites);
+  sprites.uiArt = {
+    renderBuildingIcon: (ctx, type, x, y, size, opts) => renderBuildingIcon(ctx, sprites, type, x, y, size, opts),
+    renderUnitIcon: (ctx, type, x, y, size, opts) => renderUnitIcon(ctx, sprites, type, x, y, size, opts),
+    renderNodeIcon: (ctx, nodeType, x, y, size, opts) => renderNodeIcon(ctx, sprites, nodeType, x, y, size, opts),
+    renderResourceIcon: (ctx, resType, x, y, size) => renderResourceIcon(ctx, sprites, resType, x, y, size),
+  };
+  // Actual in-game artwork overrides crude 28x28 economy icons and mini building/unit icons
+  sprites.icons = {
+    ...buildIcons(sprites),
+    ...econ.icons,
+    ...createExtraUIIcons(),
+    ...uiArtwork,
+  };
   return sprites;
 }

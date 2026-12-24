@@ -56,6 +56,26 @@ function getWorkerTaskIconKey(w, buildings) {
   return 'worker';
 }
 
+export function getWorkerSpriteKey(w, buildings) {
+  if (w.workplaceId) {
+    const wp = buildings.find((b) => b.id === w.workplaceId);
+    if (wp) {
+      if (wp.type === 'woodcutter') return 'woodcutter_unit';
+      if (wp.type === 'quarry') return 'miner_unit';
+      if (wp.type === 'gold_mine') return 'gold_miner_unit';
+      if (wp.type === 'farm') return 'farmer_unit';
+    }
+  }
+  if (w.state === WORKER_STATE.CONSTRUCTING || w.state === WORKER_STATE.REPAIRING || w.taskPhase === 'build' || w.taskPhase === 'repair') {
+    return 'builder_unit';
+  }
+  if (w.targetResource === 'wood') return 'woodcutter_unit';
+  if (w.targetResource === 'stone') return 'miner_unit';
+  if (w.targetResource === 'gold') return 'gold_miner_unit';
+  if (w.targetResource === 'food') return 'farmer_unit';
+  return 'worker';
+}
+
 export class SelectionPanel {
   constructor(game, sprites, el) {
     this.game = game;
@@ -107,7 +127,7 @@ export class SelectionPanel {
         <div class="sel-portrait" data-tooltip="${name}"><img class="pixel-img" src="${iconSrc}" alt="${name}" />${extraBadgeHtml || ''}</div>
         <div class="sel-meta">
           <div class="sel-title-row">
-            <h3 class="sel-name">${name}</h3>
+            <h3 class="sel-name sr-only">${name}</h3>
             ${infoAttrs ? `<button type="button" class="item-info-button sel-info-button" ${infoAttrs} data-tooltip="${name}" aria-label="${name}"><img class="pixel-img" src="${ic.info}" alt="" /></button>` : ''}
             <button type="button" class="ctx-close-btn sel-close-icon" id="sel-close" data-tooltip="${t('close')}" aria-label="${t('close')}">
               <img class="pixel-img" src="${ic.close}" alt="" />
@@ -240,29 +260,29 @@ export class SelectionPanel {
           </div>
         `;
       } else if (PRODUCTION_TABLES[b.type]) {
-        const table = PRODUCTION_TABLES[b.type];
         const assignedList = WorkplaceManager.getAssignedWorkers(g.workers, b.id);
         const maxW = WorkplaceManager.getMaxWorkers(b);
         const freeWorkers = g.workers.filter((w) => !w.workplaceId);
         const status = g.economy
           ? g.economy.getSnapshot(g).workplaces.find((wp) => wp.id === b.id)
           : null;
-        const activeRate = status ? status.rate : 0;
         const warnTextRaw = status ? status.warning : b.econWarning;
         const warnText = warnTextRaw ? translateDynamicText(warnTextRaw) : '';
-        const resIcon = ic[table.resource] || ic.wood;
-        const depIconKey = b.type === 'woodcutter' ? 'tree' : b.type === 'quarry' ? 'depositStone' : b.type === 'gold_mine' ? 'depositGold' : 'wheat';
-        const rateStr = `${Number.isInteger(activeRate) ? activeRate : activeRate.toFixed(1)}${t('perMinShort')}`;
+        const wpUnitIconKey =
+          b.type === 'woodcutter' ? 'woodcutter_unit'
+          : b.type === 'quarry' ? 'miner_unit'
+          : b.type === 'gold_mine' ? 'gold_miner_unit'
+          : b.type === 'farm' ? 'farmer_unit'
+          : 'worker';
         const workerDots = Array.from({ length: maxW }, (_, i) => {
           const filled = i < assignedList.length;
-          return `<span class="wp-slot-dot ${filled ? 'is-filled' : ''}"><img class="pixel-img" src="${ic.worker}" alt="" /></span>`;
+          return `<span class="wp-slot-dot ${filled ? 'is-filled' : ''}"><img class="pixel-img" src="${ic[wpUnitIconKey] || ic.worker}" alt="" /></span>`;
         }).join('');
 
         extraHtml = `
           <div class="sel-worker-strip">
             <div class="wp-slot-row" data-tooltip="${t('workersCount', { cur: assignedList.length, max: maxW })}">${workerDots}</div>
-            <span class="worker-chip" data-tooltip="${t('outputRate')}"><img class="pixel-img" src="${resIcon}" alt="" /><strong class="num-ltr">${rateStr}</strong></span>
-            ${status && typeof status.deposits === 'number' ? `<span class="worker-chip" data-tooltip="${t('nearbyDeposits')}"><img class="pixel-img" src="${ic[depIconKey]}" alt="" /><strong>${status.deposits}</strong></span>` : ''}
+            <span class="worker-chip"><strong class="num-ltr">${assignedList.length}/${maxW}</strong></span>
           </div>
           ${warnText ? `<div class="econ-warn-bar" data-tooltip="${warnText}"><img class="pixel-img" src="${ic.warn}" alt="" />${warnText}</div>` : ''}
         `;
@@ -366,19 +386,8 @@ export class SelectionPanel {
           `;
           })
           .join('');
-      } else if (b.type === 'watchtower') {
-        extraHtml = `
-          <div class="sel-worker-strip">
-            <span class="worker-chip"><img class="pixel-img" src="${ic.attack}" alt="" /><strong>${def.attackDamage}</strong></span>
-            <span class="worker-chip"><img class="pixel-img" src="${ic.patrol}" alt="" /><strong>${Math.round(def.attackRange / 32)}</strong></span>
-          </div>
-        `;
-      } else if (b.type === 'wall') {
-        extraHtml = `
-          <div class="sel-worker-strip">
-            <span class="worker-chip"><img class="pixel-img" src="${ic.shield}" alt="" /><strong>${b.maxHp}</strong></span>
-          </div>
-        `;
+      } else if (b.type === 'watchtower' || b.type === 'wall') {
+        extraHtml = '';
       }
 
       // Repair button appears ONLY when the building is damaged
@@ -485,33 +494,25 @@ export class SelectionPanel {
     const g = this.game;
     const ic = this.sprites.icons;
     const info = getWorkerStatusInfo(w, g.buildings);
-    const taskIconKey = getWorkerTaskIconKey(w, g.buildings);
-    const wp = w.workplaceId ? g.buildings.find((b) => b.id === w.workplaceId) : null;
+    const spriteKey = getWorkerSpriteKey(w, g.buildings);
     const hasBuildSite = g.buildings.some((b) => !b.built && b.hp > 0);
     const hasDamaged = g.buildings.some((b) => b.built && b.hp < b.maxHp);
     const carryAmount = w.carrying && w.carrying.amount > 0 ? w.carrying.amount : 0;
     const carryRes = w.carrying ? w.carrying.resource : null;
 
-    const statusBadge = `<img class="sel-portrait-badge pixel-img" src="${ic[taskIconKey] || ic.worker}" alt="" />`;
-
-    const wStatus = getStatusLabel(info.status);
-    const chipsHtml = `
-      <div class="sel-worker-strip" style="margin-top:4px">
-        <span class="worker-chip" data-tooltip="${wStatus}"><img class="pixel-img" src="${ic[taskIconKey] || ic.worker}" alt="" /></span>
-        ${wp ? `<span class="worker-chip" data-tooltip="${getBuildingName(wp.type, wp.name)}"><img class="pixel-img" src="${ic[wp.type] || ic.keep}" alt="" /></span>` : ''}
-        ${carryAmount > 0 && carryRes ? `<span class="worker-chip" data-tooltip="${t('carrying', { amount: carryAmount })}"><img class="pixel-img" src="${ic.box}" alt="" /><img class="pixel-img" src="${ic[carryRes] || ic.wood}" alt="" /><strong>${carryAmount}</strong></span>` : ''}
-      </div>
-    `;
+    const chipsHtml = carryAmount > 0 && carryRes
+      ? `<div class="sel-worker-strip" style="margin-top:4px"><span class="worker-chip"><img class="pixel-img" src="${ic[carryRes] || ic.wood}" alt="" /><strong>${carryAmount}</strong></span></div>`
+      : '';
 
     let actions = '';
     actions += this.actionBtn('w-move', 'move', t('move'), 'is-royal');
-    actions += this.actionBtn('w-assign', 'axe', t('gatherJob'));
-    if (hasBuildSite) actions += this.actionBtn('w-build', 'hammer', t('build'));
+    actions += this.actionBtn('w-assign', 'tree', t('gatherJob'));
+    if (hasBuildSite) actions += this.actionBtn('w-build', 'builder_unit', t('build'));
     if (hasDamaged) actions += this.actionBtn('w-repair', 'repair', t('repair'));
-    actions += this.actionBtn('w-cancel', 'stop', t('stop'), '', !info.busy);
+    if (info.busy) actions += this.actionBtn('w-cancel', 'stop', t('stop'));
 
     this.el.innerHTML = `
-      ${this.renderHeader(ic.worker, w.name, statusBadge, chipsHtml, `data-info-kind="worker" data-info-id="worker"`)}
+      ${this.renderHeader(ic[spriteKey] || ic.worker, w.name, '', chipsHtml, `data-info-kind="worker" data-info-id="worker"`)}
       <div class="sel-actions">${actions}</div>
     `;
     this.el.classList.remove('is-hidden');
@@ -579,17 +580,14 @@ export class SelectionPanel {
     `;
 
     let actions = '';
-    if (isSingleKing) {
+    if (isSingleKing || isSingleGuard) {
       actions += this.actionBtn('sel-cmd-move', 'move', t('move'), 'is-royal');
-      actions += this.actionBtn('sel-cmd-defend', 'shield', t('defend'));
-      actions += this.actionBtn('sel-cmd-hold', 'hold', t('hold'));
+      actions += this.actionBtn('sel-cmd-attack', 'attack', t('attack'));
       actions += this.actionBtn('sel-guard', 'protect', t('protectKeep'));
     } else {
       actions += this.actionBtn('sel-cmd-move', 'move', t('move'));
       actions += this.actionBtn('sel-cmd-attack', 'attack', t('attack'), 'is-royal');
       actions += this.actionBtn('sel-cmd-defend', 'shield', t('defend'));
-      actions += this.actionBtn('sel-cmd-patrol', 'patrol', t('patrol'));
-      actions += this.actionBtn('sel-cmd-hold', 'hold', t('hold'));
       actions += this.actionBtn('sel-cmd-stop', 'stop', t('stop'));
     }
 

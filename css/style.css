@@ -5313,4 +5313,915 @@ html[dir="rtl"] .settings-divider {
   }
 }
 
+/* =====================================================================
+   Viewport-Safe RTL & Logical Positioning Audit Fixes
+   Ensures every menu, panel, dialog, tooltip, and overlay stays strictly
+   inside the viewport in EN (LTR) & FA (RTL) on mobile and desktop.
+   ===================================================================== */
 
+/* Keep canvas and world coordinates strictly LTR regardless of UI language */
+html[dir="rtl"] #game-canvas,
+#game-canvas {
+  direction: ltr;
+}
+
+/* Main bottom icon dock: always centered with stable icon order and safe clamping */
+.hud-bottom.icon-dock {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 12px);
+  direction: ltr;
+}
+
+/* Camera controls: cleanly docked on inline-end edge (right in LTR, left in RTL) */
+.camera-controls {
+  left: auto;
+  right: auto;
+  inset-inline-end: 8px;
+  inset-inline-start: auto;
+}
+
+@media (min-width: 720px) {
+  .camera-controls {
+    inset-inline-end: 14px;
+  }
+}
+
+/* Raid banner: inline-end opposite Kingdom Advisor */
+.raid-banner {
+  left: auto;
+  right: auto;
+  inset-inline-end: 12px;
+  inset-inline-start: auto;
+  top: calc(52px + var(--safe-top));
+  max-width: calc(100vw - 24px);
+}
+
+/* Kingdom Advisor: inline-start corner (top-left LTR, top-right RTL), clamped cleanly */
+.advisor-panel {
+  left: auto;
+  right: auto;
+  inset-inline-start: 10px;
+  inset-inline-end: auto;
+  max-width: min(296px, calc(100vw - 96px));
+}
+
+html[dir="rtl"] .advisor-panel,
+.advisor-panel.is-rtl {
+  left: auto;
+  right: auto;
+  inset-inline-start: 10px;
+  inset-inline-end: auto;
+  padding-inline-start: 6px;
+  padding-inline-end: 7px;
+  direction: rtl;
+}
+
+@media (min-width: 720px) {
+  .advisor-panel,
+  html[dir="rtl"] .advisor-panel,
+  .advisor-panel.is-rtl {
+    inset-inline-start: 14px;
+    max-width: min(316px, calc(100vw - 120px));
+  }
+}
+
+.adv-action-badge {
+  left: auto;
+  right: auto;
+  inset-inline-end: -3px;
+  inset-inline-start: auto;
+}
+
+.adv-body {
+  text-align: start;
+}
+
+html[dir="rtl"] .adv-body {
+  text-align: start;
+}
+
+/* Bottom sheets (Buildings, Workers, Army, Kingdom/Market, Map, Settings) */
+.bottom-sheet {
+  left: 0;
+  right: 0;
+  max-width: 100vw;
+  max-height: min(56dvh, calc(100dvh - 132px - var(--safe-top) - var(--safe-bottom)));
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+@media (min-width: 720px) {
+  .bottom-sheet {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(760px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+  }
+}
+
+/* Contextual terrain/building action menu */
+.context-menu {
+  max-width: calc(100vw - 20px);
+  max-height: min(64dvh, calc(100dvh - 120px - var(--safe-top) - var(--safe-bottom)));
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+}
+
+@media (max-width: 679px) {
+  .context-menu {
+    left: auto;
+    right: auto;
+    inset-inline-start: 8px;
+    inset-inline-end: 60px;
+    top: auto;
+    bottom: calc(68px + var(--safe-bottom));
+    width: auto;
+    max-width: calc(100vw - 68px);
+    max-height: min(46dvh, calc(100dvh - 132px - var(--safe-top) - var(--safe-bottom)));
+  }
+}
+
+/* Contextual Selection Panel (mirrored cleanly away from camera controls) */
+.selection-panel {
+  left: auto;
+  right: auto;
+  inset-inline-start: 10px;
+  inset-inline-end: 62px;
+  width: auto;
+  max-width: min(520px, calc(100vw - 72px));
+  max-height: calc(100dvh - 136px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+@media (min-width: 720px) {
+  .selection-panel {
+    left: 50%;
+    right: auto;
+    inset-inline-start: auto;
+    inset-inline-end: auto;
+    transform: translateX(-50%);
+    width: min(520px, calc(100vw - 130px));
+    max-width: calc(100vw - 130px);
+  }
+}
+
+/* Command / Placement Bar */
+.placement-bar {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(360px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+}
+
+.placement-chips {
+  flex-wrap: wrap;
+}
+
+@media (min-width: 720px) {
+  .placement-bar {
+    width: min(520px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+  }
+}
+
+/* Logical alignment for badges, close & info buttons inside cards and panels */
+.ctx-state-dot {
+  left: auto;
+  right: auto;
+  inset-inline-start: 3px;
+}
+
+.ctx-info-btn {
+  left: auto;
+  right: auto;
+  inset-inline-end: 3px;
+}
+
+.build-card > .item-info-button {
+  left: auto;
+  right: auto;
+  inset-inline-end: 4px;
+}
+
+.sel-portrait-badge {
+  left: auto;
+  right: auto;
+  inset-inline-end: -5px;
+}
+
+.sel-close-icon {
+  margin-left: 0;
+  margin-inline-start: 2px;
+}
+
+.sel-info-button {
+  margin-left: 0;
+  margin-inline-start: auto;
+}
+
+.dock-badge,
+.sel-badge-num {
+  left: auto;
+  right: auto;
+  inset-inline-end: 0;
+}
+
+/* Pause, Settings, Confirmation, and Info Modals: scrollable and viewport-clamped */
+.modal-card {
+  width: min(380px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  box-sizing: border-box;
+}
+
+.info-modal-card {
+  width: min(360px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 28px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+}
+
+.info-modal-heading {
+  padding-right: 0;
+  padding-inline-end: 36px;
+}
+
+.info-modal-close {
+  left: auto;
+  right: auto;
+  inset-inline-end: 7px;
+  inset-inline-start: auto;
+}
+
+.info-stat strong {
+  text-align: end;
+}
+
+/* Settings rows wrap cleanly so Persian labels & controls never overflow horizontally */
+.settings-grid,
+.setting-row,
+.modal-settings-slot {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.setting-row {
+  flex-wrap: wrap;
+}
+
+.setting-label {
+  text-align: start;
+  flex: 1 1 140px;
+}
+
+.setting-btns {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+
+/* Tutorial Card: centered with explicit right:auto and safe scrolling on short screens */
+.tut-card {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(340px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 136px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.tut-card[data-placement="top"] {
+  bottom: auto;
+  top: calc(58px + var(--safe-top));
+}
+
+@media (min-width: 720px) {
+  .tut-card {
+    width: min(368px, calc(100vw - 24px));
+  }
+  .tut-card[data-placement="top"] {
+    top: calc(64px + var(--safe-top));
+  }
+}
+
+.tut-card.is-rtl {
+  direction: rtl;
+  text-align: start;
+}
+
+/* Notifications & Toast: centered with safe horizontal wrapping */
+.notif-stack,
+.game-toast {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+}
+
+.game-toast {
+  white-space: normal;
+  text-align: center;
+}
+
+/* Tooltips: clamped horizontally & wrapped safely in both directions */
+.pixel-tooltip {
+  right: auto;
+  max-width: min(260px, calc(100vw - 16px));
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-align: start;
+  box-sizing: border-box;
+}
+
+.settings-divider {
+  text-align: start;
+}
+
+/* ============================================================================
+   UX REDESIGN: LARGER, BUTTONLESS IN-GAME ARTWORK CONTROLS (MOBILE-FIRST + RTL)
+   Reuses actual world sprites at generous sizes with minimal visual chrome.
+   ============================================================================ */
+
+/* Never mirror building, character, resource, or node artwork in Persian (RTL) */
+html[dir="rtl"] .res-icon,
+html[dir="rtl"] .dock-icon,
+html[dir="rtl"] .cam-icon,
+html[dir="rtl"] .build-card-art img,
+html[dir="rtl"] .ctx-card-art img,
+html[dir="rtl"] .cat-tab.is-icon img,
+html[dir="rtl"] .placement-icon,
+html[dir="rtl"] .sel-portrait img,
+html[dir="rtl"] .sel-icon-btn img,
+html[dir="rtl"] .worker-row-icon,
+html[dir="rtl"] .econ-wp-icon,
+html[dir="rtl"] .stat-icon,
+html[dir="rtl"] .cost-chip img,
+html[dir="rtl"] .sel-cost-mini img,
+html[dir="rtl"] .sheet-head-icon {
+  transform: none;
+}
+
+/* Top Resource Strip: larger crisp real-world resource artwork (28–34px) */
+#hud-top .resource-strip {
+  gap: clamp(6px, 2vw, 14px);
+}
+
+#hud-top .res-item {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 2px 4px;
+  gap: 5px;
+  min-height: 36px;
+}
+
+#hud-top .res-icon {
+  width: clamp(26px, 4.4vw, 34px);
+  height: clamp(26px, 4.4vw, 34px);
+  filter: drop-shadow(0 2px 0 rgba(18, 10, 6, 0.72));
+}
+
+#hud-top .res-val {
+  font-size: clamp(13px, 2.4vw, 16px);
+  font-weight: 800;
+  text-shadow: 0 2px 0 rgba(14, 8, 4, 0.92), 0 0 6px rgba(14, 8, 4, 0.65);
+}
+
+/* Top-bar action icons & corner camera controls: buttonless 36–40px */
+.hud-top-actions .icon-btn,
+.camera-controls .cam-btn {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 2px;
+  min-width: 40px;
+  min-height: 40px;
+  transition: transform 0.14s ease, filter 0.14s ease, opacity 0.14s ease;
+}
+
+.camera-controls .cam-icon {
+  width: clamp(36px, 6vw, 42px);
+  height: clamp(36px, 6vw, 42px);
+  filter: drop-shadow(0 3px 0 rgba(16, 10, 6, 0.78));
+}
+
+.camera-controls .cam-btn:hover,
+.hud-top-actions .icon-btn:hover {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 8px rgba(246, 206, 108, 0.58));
+}
+
+.camera-controls .cam-btn:active,
+.hud-top-actions .icon-btn:active {
+  transform: scale(0.95);
+}
+
+/* Main Navigation Dock: 5 core categories, 48–56px buttonless in-game artwork */
+.hud-bottom.icon-dock {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  gap: clamp(10px, 3.6vw, 24px);
+  padding: 4px 10px calc(6px + var(--safe-bottom));
+  justify-content: center;
+  width: auto;
+  max-width: calc(100vw - 12px);
+  pointer-events: none;
+}
+
+.hud-bottom.icon-dock .dock-btn.icon-only {
+  pointer-events: auto;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 2px;
+  margin: 0;
+  min-width: 52px;
+  min-height: 52px;
+  border-radius: 0;
+  position: relative;
+  transition: transform 0.15s ease, filter 0.15s ease, opacity 0.15s ease;
+}
+
+.hud-bottom.icon-dock .dock-btn.icon-only .dock-icon {
+  width: clamp(46px, 9.5vw, 56px);
+  height: clamp(46px, 9.5vw, 56px);
+  filter: drop-shadow(0 4px 0 rgba(14, 8, 4, 0.76)) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.36));
+}
+
+.hud-bottom.icon-dock .dock-btn.icon-only:hover {
+  transform: scale(1.1);
+}
+
+.hud-bottom.icon-dock .dock-btn.icon-only:active {
+  transform: scale(0.94);
+}
+
+.hud-bottom.icon-dock .dock-btn.icon-only.is-active {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 10px rgba(255, 214, 102, 0.85));
+}
+
+/* Reclaim map space when #hud-bottom yields to sheets, placement, selection, or context menu */
+.bottom-sheet {
+  bottom: calc(6px + var(--safe-bottom));
+  max-height: min(62dvh, calc(100dvh - 88px - var(--safe-top) - var(--safe-bottom)));
+}
+
+.placement-bar {
+  bottom: calc(10px + var(--safe-bottom));
+  padding: 6px 10px;
+  background: rgba(28, 18, 12, 0.62);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border: none;
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+.placement-bar .placement-icon {
+  width: clamp(48px, 9vw, 56px);
+  height: clamp(48px, 9vw, 56px);
+  filter: drop-shadow(0 3px 0 rgba(12, 8, 4, 0.8));
+}
+
+.placement-actions {
+  gap: 8px;
+}
+
+.placement-actions .ctx-close-btn {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 2px;
+  min-width: 40px;
+  min-height: 40px;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.placement-actions .ctx-close-btn img {
+  width: clamp(34px, 6vw, 42px);
+  height: clamp(34px, 6vw, 42px);
+  filter: drop-shadow(0 3px 0 rgba(14, 8, 4, 0.78));
+}
+
+.placement-actions .ctx-close-btn:hover {
+  transform: scale(1.1);
+}
+
+@media (max-width: 679px) {
+  .context-menu {
+    bottom: calc(10px + var(--safe-bottom));
+    inset-inline-start: 8px;
+    inset-inline-end: 8px;
+    max-width: calc(100vw - 16px);
+    max-height: min(50dvh, calc(100dvh - 104px - var(--safe-top) - var(--safe-bottom)));
+  }
+}
+
+/* Building Category Tabs: buttonless 36–42px real building sprites */
+.cat-tab-row {
+  gap: clamp(8px, 2.5vw, 14px);
+  padding: 4px 2px 8px;
+  background: transparent;
+  border: none;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cat-tab.is-icon {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px;
+  min-width: 42px;
+  min-height: 42px;
+  opacity: 0.68;
+  flex: 0 0 auto;
+  transition: transform 0.14s ease, filter 0.14s ease, opacity 0.14s ease;
+}
+
+.cat-tab.is-icon img {
+  width: clamp(36px, 7.2vw, 42px);
+  height: clamp(36px, 7.2vw, 42px);
+  filter: drop-shadow(0 2px 0 rgba(14, 8, 4, 0.75));
+}
+
+.cat-tab.is-icon:hover {
+  opacity: 0.95;
+  transform: scale(1.08);
+}
+
+.cat-tab.is-icon.is-active {
+  opacity: 1;
+  transform: scale(1.12);
+  filter: drop-shadow(0 0 8px rgba(255, 214, 102, 0.9));
+}
+
+/* Building Selection Catalog: horizontal scroll, buttonless 56–72px real sprites */
+.bottom-sheet .card-scroller {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  gap: clamp(10px, 3vw, 18px);
+  padding: 6px 4px 10px;
+  align-items: flex-end;
+  scroll-snap-type: x proximity;
+}
+
+.build-card.is-art-only {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: clamp(68px, 16vw, 88px);
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 4px 2px;
+  margin: 0;
+  position: relative;
+  scroll-snap-align: start;
+  transition: transform 0.15s ease, filter 0.15s ease, opacity 0.15s ease;
+}
+
+.build-card.is-art-only .build-card-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px;
+  cursor: pointer;
+}
+
+.build-card.is-art-only .build-card-art {
+  width: clamp(58px, 13.5vw, 74px);
+  height: clamp(58px, 13.5vw, 74px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0;
+}
+
+.build-card.is-art-only .build-card-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 0 rgba(14, 8, 4, 0.72));
+}
+
+.build-card.is-art-only:hover {
+  transform: scale(1.07);
+  filter: drop-shadow(0 0 8px rgba(255, 214, 102, 0.55));
+}
+
+.build-card.is-art-only:active {
+  transform: scale(0.95);
+}
+
+.build-card.is-art-only.is-unaffordable {
+  opacity: 0.48;
+  filter: grayscale(0.35);
+}
+
+.build-card.is-art-only .cost-row,
+.ctx-card.is-art-only .ctx-cost-row {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  background: rgba(20, 12, 8, 0.52);
+  border-radius: 6px;
+  padding: 2px 5px;
+}
+
+.cost-chip {
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 800;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0;
+}
+
+.cost-chip img {
+  width: clamp(18px, 3.6vw, 22px);
+  height: clamp(18px, 3.6vw, 22px);
+}
+
+/* Context Menu Cards: buttonless 52–64px actual building artwork */
+.context-menu .ctx-grid {
+  gap: clamp(8px, 2.5vw, 14px);
+}
+
+.ctx-card.is-art-only {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px;
+  position: relative;
+  transition: transform 0.14s ease, filter 0.14s ease, opacity 0.14s ease;
+}
+
+.ctx-card.is-art-only .ctx-card-btn {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.ctx-card.is-art-only .ctx-card-art {
+  width: clamp(52px, 11.5vw, 64px);
+  height: clamp(52px, 11.5vw, 64px);
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ctx-card.is-art-only .ctx-card-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 0 rgba(14, 8, 4, 0.72));
+}
+
+.ctx-card.is-art-only:hover {
+  transform: scale(1.07);
+  filter: drop-shadow(0 0 8px rgba(255, 214, 102, 0.55));
+}
+
+.ctx-card.is-art-only.is-disabled {
+  opacity: 0.48;
+  filter: grayscale(0.35);
+}
+
+/* Subtle corner info badge */
+.item-info-button {
+  width: 22px;
+  height: 22px;
+  padding: 1px;
+  background: rgba(24, 14, 8, 0.58) !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 50%;
+  opacity: 0.82;
+}
+
+.item-info-button:hover {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+.item-info-button img {
+  width: 16px;
+  height: 16px;
+}
+
+/* Selection Panel: buttonless 52–64px portrait + 36–44px contextual actions */
+.selection-panel {
+  bottom: calc(10px + var(--safe-bottom));
+  max-width: min(540px, calc(100vw - 20px));
+}
+
+@media (max-width: 719px) {
+  .selection-panel {
+    inset-inline-start: 10px;
+    inset-inline-end: 10px;
+  }
+}
+
+.sel-portrait {
+  width: clamp(54px, 12vw, 66px);
+  height: clamp(54px, 12vw, 66px);
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0;
+  flex: 0 0 auto;
+}
+
+.sel-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 0 rgba(12, 8, 4, 0.78));
+}
+
+.sel-portrait .sel-portrait-badge {
+  width: 20px;
+  height: 20px;
+}
+
+.sel-icon-btn,
+.sel-icon-btn.is-icon-only,
+.sel-close-icon {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  transition: transform 0.14s ease, filter 0.14s ease, opacity 0.14s ease;
+}
+
+.sel-icon-btn.is-icon-only img,
+.sel-close-icon img {
+  width: clamp(36px, 7.2vw, 44px);
+  height: clamp(36px, 7.2vw, 44px);
+  object-fit: contain;
+  filter: drop-shadow(0 3px 0 rgba(14, 8, 4, 0.78));
+}
+
+.sel-icon-btn.is-icon-only.is-mini {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+.sel-icon-btn.is-icon-only.is-mini img {
+  width: 28px;
+  height: 28px;
+}
+
+.sel-icon-btn:hover:not(:disabled),
+.sel-close-icon:hover {
+  transform: scale(1.1);
+  filter: drop-shadow(0 0 8px rgba(255, 214, 102, 0.65));
+}
+
+.sel-icon-btn:active:not(:disabled),
+.sel-close-icon:active {
+  transform: scale(0.94);
+}
+
+.sel-icon-btn.is-active {
+  filter: drop-shadow(0 0 9px rgba(255, 214, 102, 0.92));
+}
+
+.sel-icon-btn:disabled {
+  opacity: 0.4;
+  filter: grayscale(0.45);
+}
+
+.sel-icon-btn.is-recruit {
+  flex-direction: column;
+  gap: 3px;
+  min-width: 60px;
+  min-height: 60px;
+}
+
+.sel-icon-btn.is-recruit > img {
+  width: clamp(48px, 10vw, 56px);
+  height: clamp(48px, 10vw, 56px);
+  object-fit: contain;
+  filter: drop-shadow(0 3px 0 rgba(14, 8, 4, 0.78));
+}
+
+.sel-cost-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(20, 12, 8, 0.54);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+
+.sel-cost-mini img {
+  width: 16px;
+  height: 16px;
+}
+
+/* Management Panels (Workers / Army / Kingdom): larger real artwork, compact-4 grid */
+.sheet-grid.compact-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.icon-stat-tile {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px;
+}
+
+.icon-stat-tile .stat-icon {
+  width: clamp(32px, 6.5vw, 40px);
+  height: clamp(32px, 6.5vw, 40px);
+  object-fit: contain;
+  filter: drop-shadow(0 2px 0 rgba(14, 8, 4, 0.75));
+}
+
+.worker-row,
+.econ-wp-row {
+  background: rgba(22, 14, 9, 0.34);
+  border: none;
+  box-shadow: none;
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+
+.worker-row-icon,
+.econ-wp-icon {
+  width: clamp(38px, 7.8vw, 46px);
+  height: clamp(38px, 7.8vw, 46px);
+  object-fit: contain;
+  filter: drop-shadow(0 2px 0 rgba(14, 8, 4, 0.72));
+}
+
+.sheet-head-icon {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 0 rgba(14, 8, 4, 0.72));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-bottom.icon-dock .dock-btn.icon-only,
+  .build-card.is-art-only,
+  .ctx-card.is-art-only,
+  .cat-tab.is-icon,
+  .sel-icon-btn,
+  .camera-controls .cam-btn,
+  .placement-actions .ctx-close-btn {
+    transition: none;
+  }
+}

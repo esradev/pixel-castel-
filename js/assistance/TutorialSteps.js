@@ -241,7 +241,7 @@ export function createTutorialSteps() {
       icon: 'market',
       titleKey: 'tut_step_kingdom_title',
       descKey: 'tut_step_kingdom_desc',
-      uiSelector: '#btn-dock-market',
+      uiSelector: '[data-tab="kingdom"]',
       pointerDir: 'down',
       placement: 'bottom',
       getWorldTarget: (game) => {

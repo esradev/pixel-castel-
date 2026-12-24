@@ -13,8 +13,10 @@ export class TutorialOverlay {
     this.spotlightEl = null;
     this.pointerEl = null;
     this.resizeHandler = () => this.updateSpotlight();
+    this.spotlightRaf = 0;
     this.buildDOM();
     window.addEventListener('resize', this.resizeHandler);
+    window.addEventListener('orientationchange', this.resizeHandler);
   }
 
   buildDOM() {
@@ -130,6 +132,10 @@ export class TutorialOverlay {
     }
 
     this.updateSpotlight();
+    if (typeof requestAnimationFrame === 'function') {
+      cancelAnimationFrame(this.spotlightRaf);
+      this.spotlightRaf = requestAnimationFrame(() => this.updateSpotlight());
+    }
   }
 
   updateSpotlight() {
@@ -163,11 +169,22 @@ export class TutorialOverlay {
     }
 
     const pad = 4;
+    const vv = window.visualViewport;
+    const viewW = vv ? vv.width : window.innerWidth;
+    const viewH = vv ? vv.height : window.innerHeight;
+    const sLeft = Math.max(2, Math.round(rect.left - pad));
+    const sTop = Math.max(2, Math.round(rect.top - pad));
+    const sRight = Math.min(viewW - 2, Math.round(rect.right + pad));
+    const sBottom = Math.min(viewH - 2, Math.round(rect.bottom + pad));
+    const sW = Math.max(12, sRight - sLeft);
+    const sH = Math.max(12, sBottom - sTop);
+
     this.spotlightEl.classList.remove('is-hidden');
-    this.spotlightEl.style.left = `${Math.round(rect.left - pad)}px`;
-    this.spotlightEl.style.top = `${Math.round(rect.top - pad)}px`;
-    this.spotlightEl.style.width = `${Math.round(rect.width + pad * 2)}px`;
-    this.spotlightEl.style.height = `${Math.round(rect.height + pad * 2)}px`;
+    this.spotlightEl.style.left = `${sLeft}px`;
+    this.spotlightEl.style.right = 'auto';
+    this.spotlightEl.style.top = `${sTop}px`;
+    this.spotlightEl.style.width = `${sW}px`;
+    this.spotlightEl.style.height = `${sH}px`;
 
     // Show subtle directional pointer on the tutorial card pointing up/down toward the control
     if (step.pointerDir === 'up' || step.pointerDir === 'down') {
@@ -175,8 +192,10 @@ export class TutorialOverlay {
       this.pointerEl.dataset.dir = step.pointerDir;
       const cardRect = this.cardEl.getBoundingClientRect();
       const targetCenter = rect.left + rect.width * 0.5;
-      const clampedOffset = Math.max(20, Math.min(cardRect.width - 20, targetCenter - cardRect.left));
+      const maxOffset = Math.max(20, (cardRect.width || 300) - 20);
+      const clampedOffset = Math.max(20, Math.min(maxOffset, targetCenter - cardRect.left));
       this.pointerEl.style.left = `${Math.round(clampedOffset)}px`;
+      this.pointerEl.style.right = 'auto';
     } else {
       this.pointerEl.classList.add('is-hidden');
     }
@@ -184,5 +203,9 @@ export class TutorialOverlay {
 
   destroy() {
     window.removeEventListener('resize', this.resizeHandler);
+    window.removeEventListener('orientationchange', this.resizeHandler);
+    if (typeof cancelAnimationFrame === 'function' && this.spotlightRaf) {
+      cancelAnimationFrame(this.spotlightRaf);
+    }
   }
 }

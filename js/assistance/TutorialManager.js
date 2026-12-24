@@ -3,6 +3,7 @@
 // supports pause/resume/skip/restart, and persists progress separately from saves.
 
 import { createTutorialSteps } from './TutorialSteps.js';
+import { TUTORIAL_STATUS } from './AssistanceSettings.js';
 import { t } from '../i18n.js';
 
 export class TutorialManager {
@@ -141,22 +142,32 @@ export class TutorialManager {
     this.history = this.createEmptyHistory();
     if (this.settings.shouldAutoLaunchTutorial()) {
       const savedIdx = Math.min(this.steps.length - 1, Math.max(0, this.settings.get('tutorialStepIndex') || 0));
-      this.start(savedIdx, this.settings.get('tutorialPaused'));
+      const wasPaused = this.settings.get('tutorialStatus') === TUTORIAL_STATUS.PAUSED;
+      this.start(savedIdx, wasPaused);
     } else {
       this.active = false;
+      this.paused = false;
       this.worldHighlight = null;
       this.notifyUI();
+      if (this.game && typeof this.game.emit === 'function') {
+        this.game.emit('tutorialNotRunning', { status: this.settings.get('tutorialStatus') });
+      }
     }
   }
 
   handleLoadedGame() {
     if (this.settings.shouldAutoLaunchTutorial()) {
       const savedIdx = Math.min(this.steps.length - 1, Math.max(0, this.settings.get('tutorialStepIndex') || 0));
-      this.start(savedIdx, this.settings.get('tutorialPaused'));
+      const wasPaused = this.settings.get('tutorialStatus') === TUTORIAL_STATUS.PAUSED;
+      this.start(savedIdx, wasPaused);
     } else {
       this.active = false;
+      this.paused = false;
       this.worldHighlight = null;
       this.notifyUI();
+      if (this.game && typeof this.game.emit === 'function') {
+        this.game.emit('tutorialNotRunning', { status: this.settings.get('tutorialStatus') });
+      }
     }
   }
 
@@ -172,12 +183,18 @@ export class TutorialManager {
     this.paused = Boolean(startPaused);
     this.stepIndex = Math.max(0, Math.min(this.steps.length - 1, stepIndex));
     this.settings.update({
+      tutorialStatus: this.paused ? TUTORIAL_STATUS.PAUSED : TUTORIAL_STATUS.ACTIVE,
       tutorialStepIndex: this.stepIndex,
-      tutorialPaused: this.paused,
+      advisorActivated: false,
     });
-    this.advancePastCompletedSteps();
+    if (!this.paused) {
+      this.advancePastCompletedSteps();
+    }
     this.refreshWorldHighlight();
     this.notifyUI();
+    if (this.game && typeof this.game.emit === 'function') {
+      this.game.emit('tutorialStateChanged', { status: this.settings.get('tutorialStatus') });
+    }
   }
 
   restart() {
@@ -185,6 +202,9 @@ export class TutorialManager {
     this.settings.resetTutorialProgress();
     if (this.game && !this.game.isTitleMode) {
       this.start(0, false);
+      if (typeof this.game.emit === 'function') {
+        this.game.emit('tutorialRestarted');
+      }
       if (typeof this.game.notify === 'function') {
         this.game.notify(t('tut_msgRestarted'), 'info', 2000);
       }
@@ -198,9 +218,11 @@ export class TutorialManager {
     this.paused = false;
     this.worldHighlight = null;
     this.settings.update({
-      tutorialSkipped: true,
-      tutorialPaused: false,
+      tutorialStatus: TUTORIAL_STATUS.SKIPPED,
     });
+    if (this.game && typeof this.game.emit === 'function') {
+      this.game.emit('tutorialFinished', { status: TUTORIAL_STATUS.SKIPPED });
+    }
     if (this.game && typeof this.game.notify === 'function') {
       this.game.notify(t('tut_msgSkipped'), 'info', 2400);
     }
@@ -210,18 +232,30 @@ export class TutorialManager {
   pause() {
     if (!this.active) return;
     this.paused = true;
-    this.settings.set('tutorialPaused', true);
+    this.settings.update({
+      tutorialStatus: TUTORIAL_STATUS.PAUSED,
+      advisorActivated: false,
+    });
     this.worldHighlight = null;
     this.notifyUI();
+    if (this.game && typeof this.game.emit === 'function') {
+      this.game.emit('tutorialStateChanged', { status: TUTORIAL_STATUS.PAUSED });
+    }
   }
 
   resume() {
     if (!this.active) return;
     this.paused = false;
-    this.settings.set('tutorialPaused', false);
+    this.settings.update({
+      tutorialStatus: TUTORIAL_STATUS.ACTIVE,
+      advisorActivated: false,
+    });
     this.advancePastCompletedSteps();
     this.refreshWorldHighlight();
     this.notifyUI();
+    if (this.game && typeof this.game.emit === 'function') {
+      this.game.emit('tutorialStateChanged', { status: TUTORIAL_STATUS.ACTIVE });
+    }
   }
 
   completeTutorial() {
@@ -230,11 +264,12 @@ export class TutorialManager {
     this.worldHighlight = null;
     this.stepIndex = this.steps.length - 1;
     this.settings.update({
-      tutorialCompleted: true,
-      tutorialSkipped: false,
-      tutorialPaused: false,
+      tutorialStatus: TUTORIAL_STATUS.COMPLETED,
       tutorialStepIndex: this.stepIndex,
     });
+    if (this.game && typeof this.game.emit === 'function') {
+      this.game.emit('tutorialFinished', { status: TUTORIAL_STATUS.COMPLETED });
+    }
     if (this.game && typeof this.game.notify === 'function') {
       this.game.notify(t('tut_msgCompleted'), 'good', 2800);
     }

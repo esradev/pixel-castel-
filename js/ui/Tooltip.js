@@ -67,28 +67,46 @@ export class TooltipController {
     document.addEventListener('pointermove', cancelPress, { passive: true });
     window.addEventListener('scroll', () => this.hide(), { passive: true });
     window.addEventListener('resize', () => this.hide());
+    window.addEventListener('orientationchange', () => this.hide());
   }
 
   show(target, text) {
     if (!text || !target) return;
     this.activeTarget = target;
     this.el.textContent = text;
+    // Reset physical edges before measuring so RTL/LTR width wraps accurately
+    this.el.style.left = '0px';
+    this.el.style.right = 'auto';
+    this.el.style.top = '0px';
     this.el.classList.remove('is-hidden');
 
+    const vv = window.visualViewport;
+    const viewW = vv ? vv.width : window.innerWidth;
+    const viewH = vv ? vv.height : window.innerHeight;
+    const offsetX = vv ? vv.offsetLeft : 0;
+    const offsetY = vv ? vv.offsetTop : 0;
+    const pad = 8;
+
     const rect = target.getBoundingClientRect();
+    const maxW = Math.max(120, Math.min(260, viewW - pad * 2));
+    this.el.style.maxWidth = `${Math.round(maxW)}px`;
+
     const tRect = this.el.getBoundingClientRect();
-    const pad = 6;
-    let left = rect.left + rect.width / 2 - tRect.width / 2;
-    left = Math.max(pad, Math.min(window.innerWidth - tRect.width - pad, left));
+    const tw = Math.min(tRect.width || this.el.offsetWidth || 100, viewW - pad * 2);
+    const th = Math.min(tRect.height || this.el.offsetHeight || 28, viewH - pad * 2);
+
+    let left = rect.left + rect.width / 2 - tw / 2;
+    left = Math.max(offsetX + pad, Math.min(offsetX + viewW - tw - pad, left));
 
     // Prefer above button; flip below if near top HUD edge
-    let top = rect.top - tRect.height - 6;
-    if (top < 6) {
+    let top = rect.top - th - 6;
+    if (top < offsetY + pad) {
       top = rect.bottom + 6;
     }
-    top = Math.max(pad, Math.min(window.innerHeight - tRect.height - pad, top));
+    top = Math.max(offsetY + pad, Math.min(offsetY + viewH - th - pad, top));
 
     this.el.style.left = `${Math.round(left)}px`;
+    this.el.style.right = 'auto';
     this.el.style.top = `${Math.round(top)}px`;
   }
 

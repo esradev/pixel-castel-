@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
-import { AssistanceSettings, ASSISTANCE_STORAGE_KEY } from '../js/assistance/AssistanceSettings.js';
+import {
+  AssistanceSettings,
+  ASSISTANCE_STORAGE_KEY,
+  TUTORIAL_STATUS,
+} from '../js/assistance/AssistanceSettings.js';
 import { TutorialManager } from '../js/assistance/TutorialManager.js';
 import { evaluateAdvisorRules } from '../js/assistance/AdvisorRules.js';
 import { AdvisorManager } from '../js/assistance/AdvisorManager.js';
@@ -202,9 +207,12 @@ test('AdvisorRules prioritize critical threats over economy and respect affordab
 test('AdvisorManager dismisses current suggestion without disabling and honors stability cooldown', () => {
   const storage = createMemoryStorage();
   const settings = new AssistanceSettings(storage);
+  // Mark tutorial completed so Advisor is allowed to activate
+  settings.update({ tutorialStatus: TUTORIAL_STATUS.COMPLETED });
   const game = createFakeGame();
   const adv = new AdvisorManager(game, settings, null);
 
+  assert.equal(adv.isActivated(), true);
   const first = adv.evaluate(true, 1000);
   assert.equal(first.id, 'build_woodcutter');
 
@@ -222,11 +230,114 @@ test('AdvisorManager dismisses current suggestion without disabling and honors s
   // Disabling advisor hides display while still tracking background evaluations
   adv.setEnabled(false);
   assert.equal(adv.isEnabled(), false);
+  assert.equal(adv.isActivated(), false);
   assert.equal(settings.get('advisorEnabled'), false);
   const bg = adv.evaluate(true, 2000);
   assert.equal(bg.id, 'enemy_approaching');
 
   adv.destroy();
+});
+
+test('Kingdom Advisor strictly waits for tutorial completion, skip, or explicit disable', () => {
+  const storage = createMemoryStorage();
+  const settings = new AssistanceSettings(storage);
+  const game = createFakeGame();
+  const tut = new TutorialManager(game, settings, null);
+  const adv = new AdvisorManager(game, settings, null);
+  tut.bindEvents();
+  adv.bindEvents();
+
+  // 1. Fresh player before game starts: Advisor must NOT activate
+  assert.equal(settings.get('tutorialStatus'), TUTORIAL_STATUS.NOT_STARTED);
+  assert.equal(adv.isActivated(), false);
+  assert.equal(adv.evaluate(true, 1000), null);
+
+  // 2. Starting new game auto-launches tutorial: Advisor must remain hidden/inactive
+  game.emit('gameStarted');
+  assert.equal(tut.active, true);
+  assert.equal(settings.get('tutorialStatus'), TUTORIAL_STATUS.ACTIVE);
+  assert.equal(adv.isActivated(), false);
+  assert.equal(adv.current, null);
+  assert.equal(adv.evaluate(true, 1500), null);
+
+  // 3. Pausing tutorial: Advisor must STILL remain hidden/inactive
+  tut.pause();
+  assert.equal(settings.get('tutorialStatus'), TUTORIAL_STATUS.PAUSED);
+  assert.equal(adv.isActivated(), false);
+  assert.equal(adv.evaluate(true, 2000), null);
+
+  // 4. Reloading while tutorial is unfinished/paused: Advisor stays inactive
+  const reloadedPausedSettings = new AssistanceSettings(storage);
+  assert.equal(reloadedPausedSettings.get('tutorialStatus'), TUTORIAL_STATUS.PAUSED);
+  assert.equal(reloadedPausedSettings.canActivateAdvisor(), false);
+
+  // 5. Skipping tutorial immediately activates Advisor
+  tut.skip();
+  assert.equal(settings.get('tutorialStatus'), TUTORIAL_STATUS.SKIPPED);
+  assert.equal(adv.isActivated(), true);
+  assert.ok(adv.current, 'Advisor should produce a suggestion right after skip');
+
+  // 6. Restarting tutorial immediately deactivates & hides Advisor
+  tut.restart();
+  assert.equal(tut.active, true);
+  assert.equal(settings.get('tutorialStatus'), TUTORIAL_STATUS.ACTIVE);
+  assert.equal(adv.isActivated(), false);
+  assert.equal(adv.current, null);
+
+  // 7. Completing tutorial activates Advisor and persists across reload
+  tut.completeTutorial();
+  assert.equal(settings.get('tutorialStatus'), TUTORIAL_STATUS.COMPLETED);
+  assert.equal(adv.isActivated(), true);
+  assert.ok(adv.current);
+
+  const reloadedDoneSettings = new AssistanceSettings(storage);
+  assert.equal(reloadedDoneSettings.get('tutorialStatus'), TUTORIAL_STATUS.COMPLETED);
+  assert.equal(reloadedDoneSettings.canActivateAdvisor(), true);
+
+  // 8. Disabling auto-tutorial with status not_started activates Advisor WITHOUT faking completed
+  const sDisabled = new AssistanceSettings(createMemoryStorage());
+  sDisabled.set('autoTutorial', false);
+  assert.equal(sDisabled.get('tutorialStatus'), TUTORIAL_STATUS.NOT_STARTED);
+  assert.equal(sDisabled.get('tutorialCompleted'), false);
+  assert.equal(sDisabled.canActivateAdvisor(), true);
+
+  tut.destroy();
+  adv.destroy();
+});
+
+test('AssistanceSettings migrates legacy tutorial flags accurately', () => {
+  const cases = [
+    { legacy: { tutorialCompleted: true }, expectedStatus: TUTORIAL_STATUS.COMPLETED, canAdvise: true },
+    { legacy: { tutorialSkipped: true }, expectedStatus: TUTORIAL_STATUS.SKIPPED, canAdvise: true },
+    { legacy: { tutorialPaused: true, tutorialStepIndex: 2 }, expectedStatus: TUTORIAL_STATUS.PAUSED, canAdvise: false },
+    { legacy: { tutorialStepIndex: 3 }, expectedStatus: TUTORIAL_STATUS.ACTIVE, canAdvise: false },
+    { legacy: { autoTutorial: false }, expectedStatus: TUTORIAL_STATUS.NOT_STARTED, canAdvise: true },
+  ];
+
+  for (const c of cases) {
+    const store = createMemoryStorage();
+    store.setItem(ASSISTANCE_STORAGE_KEY, JSON.stringify(c.legacy));
+    const s = new AssistanceSettings(store);
+    assert.equal(s.get('tutorialStatus'), c.expectedStatus);
+    assert.equal(s.canActivateAdvisor(), c.canAdvise);
+  }
+});
+
+test('CSS uses logical inset-inline properties and viewport clamps for RTL menus', () => {
+  const css = fs.readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
+  const requiredTokens = [
+    'inset-inline-start',
+    'inset-inline-end',
+    'padding-inline-end',
+    'margin-inline-start',
+    'text-align: end',
+    'text-align: start',
+    'max-width: calc(100vw - 24px)',
+    'max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom))',
+  ];
+  for (const token of requiredTokens) {
+    assert.ok(css.includes(token), `Expected CSS to include "${token}"`);
+  }
 });
 
 test('All Tutorial, Advisor, and Assistance Settings strings exist in both English and Persian', () => {

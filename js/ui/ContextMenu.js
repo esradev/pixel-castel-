@@ -3,7 +3,7 @@
 // Never auto-constructs: choosing a building enters ghost placement mode pre-centered on the spot.
 
 import { BUILD_ORDER, BUILDING_DEFS, TERRAIN, TILE_SIZE } from '../config.js';
-import { getBuildingName, t } from '../i18n.js';
+import { getBuildingName, isRTL, t } from '../i18n.js';
 import { renderCostChips } from './ResourceBar.js';
 
 function checkTerrainAffordability(cost, resources) {
@@ -164,18 +164,9 @@ export class ContextMenu {
       .map((opt) => {
         const { id, def, affordable, anchorTx, anchorTy } = opt;
         const bName = getBuildingName(id, def.name);
-        const metaChips = [];
-        if (def.requiredWorkers > 0) {
-          metaChips.push(`<span class="ctx-meta-chip" data-tooltip="${t('workers')}"><img class="pixel-img" src="${ic.worker}" alt="" />${def.requiredWorkers}</span>`);
-        }
-        if (def.popBonus > 0) {
-          metaChips.push(`<span class="ctx-meta-chip" data-tooltip="${t('pop')}"><img class="pixel-img" src="${ic.pop}" alt="" />+${def.popBonus}</span>`);
-        }
-        const statusIcon = affordable ? ic.check : ic.blocked;
-        const statusCls = affordable ? 'is-ok' : 'is-short';
 
         return `
-          <div class="ctx-card ${affordable ? '' : 'is-disabled'}">
+          <div class="ctx-card is-art-only ${affordable ? '' : 'is-disabled'}">
             <button
               type="button"
               class="ctx-card-btn"
@@ -186,11 +177,9 @@ export class ContextMenu {
               aria-label="${bName}"
               aria-disabled="${affordable ? 'false' : 'true'}"
             >
-              <span class="ctx-state-dot ${statusCls}"><img class="pixel-img" src="${statusIcon}" alt="" /></span>
               <div class="ctx-card-art">
                 <img class="pixel-img" src="${ic[id]}" alt="${bName}" />
               </div>
-              <div class="ctx-card-meta">${metaChips.join('')}</div>
               <div class="ctx-cost-row">${renderCostChips(def.cost, g.resources, ic)}</div>
             </button>
             <button
@@ -235,33 +224,57 @@ export class ContextMenu {
 
   position(wx, wy) {
     if (!this.el) return;
-    // Mobile (<680px) docks cleanly to bottom edge via CSS
+    // Mobile (<680px) docks cleanly via logical inset-inline CSS rules above the bottom icon dock
     if (window.innerWidth < 680) {
       this.el.style.left = '';
+      this.el.style.right = '';
       this.el.style.top = '';
+      this.el.style.bottom = '';
       return;
     }
 
     const pt = this.game.renderer.worldToScreen(wx, wy, this.game.camera);
+    const vv = window.visualViewport;
+    const viewW = vv ? vv.width : window.innerWidth;
+    const viewH = vv ? vv.height : window.innerHeight;
     const margin = 10;
     const topSafe = 58;
-    const viewW = window.innerWidth;
-    const viewH = window.innerHeight;
-    const rect = this.el.getBoundingClientRect();
-    const w = rect.width || 300;
-    const h = rect.height || 220;
+    const bottomSafe = 74;
 
-    // Prefer opening slightly above-right of the clicked tile, falling back cleanly inside viewport
-    let left = pt.x + 18;
-    if (left + w > viewW - margin) {
+    // Reset right edge so left/top inline positioning never conflicts with RTL rules
+    this.el.style.right = 'auto';
+    this.el.style.bottom = 'auto';
+    this.el.style.left = '0px';
+    this.el.style.top = '0px';
+
+    // Prefer offsetWidth/offsetHeight so ctxPop scale transform does not skew clamping
+    const w = Math.min(this.el.offsetWidth || 300, viewW - margin * 2);
+    const h = Math.min(this.el.offsetHeight || 220, viewH - topSafe - bottomSafe);
+
+    // Prefer opening toward the inline-end reading side (right in LTR, left in RTL),
+    // flipping cleanly to the opposite side if that would overflow the viewport.
+    let left;
+    if (isRTL()) {
       left = pt.x - w - 18;
+      if (left < margin) {
+        left = pt.x + 18;
+      }
+    } else {
+      left = pt.x + 18;
+      if (left + w > viewW - margin) {
+        left = pt.x - w - 18;
+      }
     }
     left = Math.max(margin, Math.min(viewW - w - margin, left));
 
     let top = pt.y - h * 0.45;
+    if (top + h > viewH - bottomSafe) {
+      top = viewH - bottomSafe - h;
+    }
     top = Math.max(topSafe, Math.min(viewH - h - margin, top));
 
     this.el.style.left = `${Math.round(left)}px`;
+    this.el.style.right = 'auto';
     this.el.style.top = `${Math.round(top)}px`;
   }
 

@@ -1,6 +1,8 @@
 // Crownhold — NotificationManager, CommandModeIndicator, PauseMenu & SettingsPanel
 
 import { BUILDING_DEFS, COMMAND_MODES, GAME_SPEEDS } from '../config.js';
+import { getVariantCount } from '../art/buildingDefs.js';
+import { getBuildingVariantIconUrl } from '../art/uiArt.js';
 import { getBuildingName, getLanguage, t } from '../i18n.js';
 
 export class NotificationManager {
@@ -61,9 +63,10 @@ export class CommandModeIndicator {
 
     const ic = this.sprites.icons;
     const isBuilding = g.commandMode === COMMAND_MODES.BUILDING && Boolean(g.placingType);
+    const hasVariants = isBuilding && getVariantCount(g.placingType) > 1;
     const rotateBtn = document.getElementById('btn-rotate-place');
     const confirmBtn = document.getElementById('btn-confirm-place');
-    if (rotateBtn) rotateBtn.classList.toggle('is-hidden', !isBuilding);
+    if (rotateBtn) rotateBtn.classList.toggle('is-hidden', !hasVariants);
     if (confirmBtn) confirmBtn.classList.toggle('is-hidden', !isBuilding);
 
     if (isBuilding) {
@@ -73,7 +76,8 @@ export class CommandModeIndicator {
         .filter((k) => (def.cost[k] || 0) > 0)
         .map((k) => `<span class="cost-chip ${(g.resources[k] || 0) < def.cost[k] ? 'is-short' : ''}"><img class="pixel-img" src="${ic[k]}" alt="" />${def.cost[k]}</span>`)
         .join('');
-      this.els.icon.src = ic[def.id];
+      const variantUrl = getBuildingVariantIconUrl(this.sprites, def.id, g.placingVariant || 0);
+      this.els.icon.src = variantUrl || ic[def.id];
       this.els.title.textContent = bName;
       bar.dataset.tooltip = bName;
       this.els.hint.innerHTML = `${costChips}`;
@@ -219,7 +223,11 @@ export class SettingsPanel {
     const setAutoTut = document.getElementById('set-auto-tut');
     if (setAutoTut && g.assistanceSettings) {
       setAutoTut.addEventListener('click', () => {
-        g.assistanceSettings.set('autoTutorial', !g.assistanceSettings.get('autoTutorial'));
+        const next = !g.assistanceSettings.get('autoTutorial');
+        g.assistanceSettings.set('autoTutorial', next);
+        if (g.advisor && typeof g.advisor.syncActivationState === 'function') {
+          g.advisor.syncActivationState(true);
+        }
         rerender();
       });
     }

@@ -62,7 +62,6 @@ export class UIController {
       resPop: document.getElementById('res-pop'),
       btnSpeed: document.getElementById('btn-speed'),
       btnPause: document.getElementById('btn-pause'),
-      btnDockMarket: document.getElementById('btn-dock-market'),
       badgeKingdom: document.getElementById('badge-kingdom'),
       badgeWorkers: document.getElementById('badge-workers'),
       badgeArmy: document.getElementById('badge-army'),
@@ -172,6 +171,7 @@ export class UIController {
     }
     if (this.tutorialOverlay) this.tutorialOverlay.render();
     if (this.advisorPanel) this.advisorPanel.render();
+    if (this.contextMenu) this.contextMenu.refreshPosition();
     this.syncAll();
   }
 
@@ -201,10 +201,6 @@ export class UIController {
       btn.addEventListener('click', () => this.toggleSheet(btn.getAttribute('data-tab')));
     });
 
-    if (this.el.btnDockMarket) {
-      this.el.btnDockMarket.addEventListener('click', () => this.game.openMarketOrBuild());
-    }
-
     const zoomIn = document.getElementById('btn-zoom-in');
     const zoomOut = document.getElementById('btn-zoom-out');
     const centerKeep = document.getElementById('btn-center-keep');
@@ -219,18 +215,48 @@ export class UIController {
     if (this.el.btnConfirmPlace) this.el.btnConfirmPlace.addEventListener('click', () => this.game.confirmPlacement());
     if (closeSheet) closeSheet.addEventListener('click', () => this.closeSheet());
 
-    window.addEventListener('resize', () => {
-      this.contextMenu.refreshPosition();
+    const refreshFloatingUI = () => {
+      if (this.tooltips) this.tooltips.hide();
+      if (this.contextMenu) this.contextMenu.refreshPosition();
+      if (this.tutorialOverlay) this.tutorialOverlay.updateSpotlight();
+    };
+    window.addEventListener('resize', refreshFloatingUI);
+    window.addEventListener('orientationchange', () => {
+      refreshFloatingUI();
+      setTimeout(refreshFloatingUI, 120);
     });
   }
 
   showPlayingHUD() {
     this.welcomeScreen.hide();
     this.el.hudTop.classList.remove('is-hidden');
-    if (this.el.hudBottom) this.el.hudBottom.classList.remove('is-hidden');
     this.el.cameraControls.classList.remove('is-hidden');
     this.el.raidBanner.classList.remove('is-hidden');
     this.syncAll();
+    this.updateDockVisibility();
+  }
+
+  hasContextualSelection() {
+    const g = this.game;
+    if (!g) return false;
+    if (g.selectedBuildingId && g.buildings.some((b) => b.id === g.selectedBuildingId && b.hp > 0)) return true;
+    if (g.selectedWorkerId && g.workers.some((w) => w.id === g.selectedWorkerId)) return true;
+    if (g.selectedDeposit) return true;
+    if (g.units.some((u) => u.selected && u.hp > 0)) return true;
+    return false;
+  }
+
+  updateDockVisibility() {
+    if (!this.el.hudBottom) return;
+    const g = this.game;
+    const hideForContext =
+      !g ||
+      g.isTitleMode ||
+      this.activeSheet !== null ||
+      g.commandMode !== COMMAND_MODES.NORMAL ||
+      this.contextMenu.isOpen() ||
+      this.hasContextualSelection();
+    this.el.hudBottom.classList.toggle('is-hidden', hideForContext);
   }
 
   showTitleScreen() {
@@ -259,10 +285,12 @@ export class UIController {
   openContextMenu(tx, ty) {
     this.closeSheet();
     this.contextMenu.open(tx, ty);
+    this.updateDockVisibility();
   }
 
   closeContextMenu() {
     this.contextMenu.close();
+    this.updateDockVisibility();
   }
 
   toggleSheet(tab) {
@@ -281,6 +309,7 @@ export class UIController {
     this.el.bottomSheet.classList.remove('is-hidden');
     this.selectionPanel.hide();
     this.renderSheetContent();
+    this.updateDockVisibility();
     if (typeof this.game.emit === 'function') {
       this.game.emit('sheetOpened', { tab });
     }
@@ -291,6 +320,7 @@ export class UIController {
     this.el.bottomSheet.classList.add('is-hidden');
     this.updateDockTabs();
     this.renderSelectionPanel();
+    this.updateDockVisibility();
   }
 
   updateDockTabs() {
@@ -373,6 +403,7 @@ export class UIController {
 
   renderCommandModeBar() {
     this.commandModeIndicator.render();
+    this.updateDockVisibility();
   }
 
   renderPlacementBar() {
@@ -382,9 +413,11 @@ export class UIController {
   renderSelectionPanel() {
     if (this.activeSheet || this.game.commandMode !== COMMAND_MODES.NORMAL || this.game.isTitleMode) {
       this.selectionPanel.hide();
+      this.updateDockVisibility();
       return;
     }
     this.selectionPanel.render();
+    this.updateDockVisibility();
   }
 
   updateSelectionBarsOnly() {
@@ -421,12 +454,14 @@ export class UIController {
     this.pauseMenu.show(type);
     if (this.tutorialOverlay) this.tutorialOverlay.render();
     if (this.advisorPanel) this.advisorPanel.render();
+    this.updateDockVisibility();
   }
 
   hideModal() {
     this.pauseMenu.hide();
     if (this.tutorialOverlay) this.tutorialOverlay.render();
     if (this.advisorPanel) this.advisorPanel.render();
+    this.updateDockVisibility();
   }
 
   syncAll() {
@@ -439,5 +474,6 @@ export class UIController {
     if (this.activeSheet) this.renderSheetContent();
     if (this.tutorialOverlay) this.tutorialOverlay.updateSpotlight();
     if (this.advisorPanel) this.advisorPanel.render();
+    this.updateDockVisibility();
   }
 }

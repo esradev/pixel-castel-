@@ -51,6 +51,7 @@ export class AdvisorPanel {
 
     if (
       !mgr.isEnabled() ||
+      (typeof mgr.isActivated === 'function' && !mgr.isActivated()) ||
       !mgr.current ||
       (g && (g.isTitleMode || g.state === 'GAME_OVER' || g.state === 'VICTORY'))
     ) {
