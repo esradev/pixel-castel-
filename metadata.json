@@ -1,0 +1,6 @@
+{
+  "name": "Crownhold",
+  "description": "A mobile-first pixel-art medieval castle-building and strategy game built with HTML5 Canvas and vanilla JavaScript.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

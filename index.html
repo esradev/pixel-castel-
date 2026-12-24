@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#261912" />
+    <title>Crownhold — Pixel Medieval Strategy</title>
+    <meta
+      name="description"
+      content="A mobile-first pixel-art medieval castle-building and strategy game built with HTML5 Canvas and vanilla JavaScript."
+    />
+    <meta property="og:title" content="Crownhold — Pixel Medieval Strategy" />
+    <meta
+      property="og:description"
+      content="Build your medieval keep, raise soldiers, gather resources, and defend your valley."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="./css/style.css" />
+  </head>
+  <body>
+    <div id="game-shell" class="game-shell">
+      <canvas id="game-canvas" class="game-canvas" aria-label="Crownhold medieval strategy map"></canvas>
+
+      <!-- ZONE A: Top Medieval Resource Bar -->
+      <header id="hud-top" class="hud-top is-hidden" aria-label="Kingdom resources">
+        <div class="resource-strip">
+          <div class="res-item" data-res="wood" title="Wood — click to open Economy Overview">
+            <img class="res-icon pixel-img" data-icon="wood" alt="Wood" />
+            <span class="res-val-wrap"><span class="res-val" id="res-wood">150</span><span class="res-rate" id="rate-wood"></span></span>
+          </div>
+          <div class="res-item" data-res="stone" title="Stone — click to open Economy Overview">
+            <img class="res-icon pixel-img" data-icon="stone" alt="Stone" />
+            <span class="res-val-wrap"><span class="res-val" id="res-stone">50</span><span class="res-rate" id="rate-stone"></span></span>
+          </div>
+          <div class="res-item" data-res="food" title="Food — click to open Economy Overview">
+            <img class="res-icon pixel-img" data-icon="food" alt="Food" />
+            <span class="res-val-wrap"><span class="res-val" id="res-food">100</span><span class="res-rate" id="rate-food"></span></span>
+          </div>
+          <div class="res-item" data-res="gold" title="Gold — click to open Economy Overview">
+            <img class="res-icon pixel-img" data-icon="gold" alt="Gold" />
+            <span class="res-val-wrap"><span class="res-val" id="res-gold">50</span><span class="res-rate" id="rate-gold"></span></span>
+          </div>
+          <div class="res-item res-extra" title="Population (used / capacity)">
+            <img class="res-icon pixel-img" data-icon="pop" alt="Population" />
+            <span class="res-val" id="res-pop">3/3</span>
+          </div>
+          <div class="res-item res-extra" title="Available / Total Workers">
+            <img class="res-icon pixel-img" data-icon="worker" alt="Workers" />
+            <span class="res-val" id="res-workers">3/3</span>
+          </div>
+          <div class="res-item res-extra" title="Military Units">
+            <img class="res-icon pixel-img" data-icon="army" alt="Army" />
+            <span class="res-val" id="res-military">0</span>
+          </div>
+          <button
+            type="button"
+            class="icon-btn res-expand-btn"
+            id="btn-res-expand"
+            aria-label="Expand resource details"
+            title="Show rates &amp; population"
+          >+</button>
+        </div>
+
+        <div class="hud-top-actions">
+          <span class="wave-badge" id="hud-wave" title="Current raid wave">W1/5</span>
+          <button
+            type="button"
+            class="speed-btn"
+            id="btn-speed"
+            aria-label="Toggle game speed"
+            title="Game speed (1x / 1.5x / 2x)"
+          >1x</button>
+          <button
+            type="button"
+            class="icon-btn"
+            id="btn-mute"
+            aria-label="Toggle sound"
+            title="Toggle sound effects"
+          ></button>
+          <button
+            type="button"
+            class="icon-btn"
+            id="btn-pause"
+            aria-label="Pause game"
+            title="Pause (P)"
+          ></button>
+        </div>
+      </header>
+
+      <!-- Expandable Mobile Resource Details Strip -->
+      <div id="res-details" class="res-details is-hidden" aria-live="polite"></div>
+
+      <!-- Subtle Raid Warning Banner -->
+      <div id="raid-banner" class="raid-banner is-hidden" role="status" aria-live="polite">
+        <span id="raid-banner-text">Next Raid: 20s</span>
+      </div>
+
+      <!-- Stacked Integrated Medieval Notifications -->
+      <div id="notif-stack" class="notif-stack" role="status" aria-live="polite"></div>
+
+      <!-- Floating Camera Controls -->
+      <div id="camera-controls" class="camera-controls is-hidden" aria-label="Camera controls">
+        <button type="button" class="cam-btn" id="btn-zoom-in" aria-label="Zoom in" title="Zoom in (wheel up)">+</button>
+        <button type="button" class="cam-btn" id="btn-zoom-out" aria-label="Zoom out" title="Zoom out (wheel down)">−</button>
+        <button type="button" class="cam-btn" id="btn-center-keep" aria-label="Center on Keep" title="Center on Keep (H)">
+          <img class="cam-icon pixel-img" data-icon="home" alt="" />
+        </button>
+      </div>
+
+      <!-- Command Mode Indicator Bar (BUILDING / MOVE / ATTACK / REPAIR) -->
+      <div id="placement-bar" class="placement-bar is-hidden" role="region" aria-label="Active command mode">
+        <div class="placement-info">
+          <img id="placement-icon" class="placement-icon pixel-img" alt="" />
+          <div class="placement-text">
+            <strong id="placement-title">BUILDING</strong>
+            <span id="placement-hint">Select an available location to construct.</span>
+          </div>
+        </div>
+        <button type="button" class="wood-btn small danger" id="btn-cancel-place">Cancel</button>
+      </div>
+
+      <!-- Context-Sensitive Selection Panel -->
+      <section id="selection-panel" class="selection-panel is-hidden" aria-label="Selected entity"></section>
+
+      <!-- Contextual Command Drawer (Build / Army / Workers / Kingdom / Map / Settings) -->
+      <section id="bottom-sheet" class="bottom-sheet is-hidden" aria-label="Command panel">
+        <div class="sheet-header">
+          <h2 id="sheet-title" class="sheet-title">Build</h2>
+          <button type="button" class="sheet-close" id="btn-close-sheet" aria-label="Close panel">×</button>
+        </div>
+        <div id="sheet-body" class="sheet-body"></div>
+      </section>
+
+      <!-- ZONE C: Permanent Bottom RTS Command Navigation -->
+      <nav id="hud-bottom" class="hud-bottom is-hidden" aria-label="Main commands">
+        <button type="button" class="dock-btn" data-tab="build" id="tab-build" title="Build (B)">
+          <img class="dock-icon pixel-img" data-icon="build" alt="" />
+          <span>Build</span>
+        </button>
+        <button type="button" class="dock-btn" data-tab="army" id="tab-army" title="Army (U)">
+          <img class="dock-icon pixel-img" data-icon="army" alt="" />
+          <span>Army</span>
+        </button>
+        <button type="button" class="dock-btn" data-tab="workers" id="tab-workers" title="Workers (G)">
+          <img class="dock-icon pixel-img" data-icon="worker" alt="" />
+          <span>Workers</span>
+        </button>
+        <button type="button" class="dock-btn" data-tab="kingdom" id="tab-kingdom" title="Kingdom (K)">
+          <img class="dock-icon pixel-img" data-icon="kingdom" alt="" />
+          <span>Kingdom</span>
+        </button>
+        <button type="button" class="dock-btn" data-tab="map" id="tab-map" title="Map (M)">
+          <img class="dock-icon pixel-img" data-icon="map" alt="" />
+          <span>Map</span>
+        </button>
+        <button type="button" class="dock-btn" data-tab="settings" id="tab-settings" title="Settings (O)">
+          <img class="dock-icon pixel-img" data-icon="settings" alt="" />
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <!-- Welcome Screen, New Campaign Setup & Transition Overlay -->
+      <div id="title-overlay" class="title-overlay" role="region" aria-label="Crownhold main menu"></div>
+
+      <!-- Pause / Victory / Defeat Modal -->
+      <div id="state-modal" class="state-modal is-hidden" role="dialog" aria-modal="true">
+        <div class="modal-card">
+          <h2 id="modal-title" class="modal-title">Paused</h2>
+          <p id="modal-message" class="modal-message"></p>
+          <div id="modal-stats" class="modal-stats"></div>
+          <div id="modal-actions" class="modal-actions"></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
