@@ -109,6 +109,7 @@ export class ContextMenu {
     this.sprites = sprites;
     this.el = el;
     this.target = null; // { tx, ty, wx, wy }
+    window.addEventListener('resize', () => this.updateScrollIndicators());
   }
 
   isOpen() {
@@ -127,7 +128,10 @@ export class ContextMenu {
 
   close() {
     this.target = null;
-    if (this.el) this.el.classList.add('is-hidden');
+    if (this.el) {
+      this.el.classList.add('is-hidden');
+      this.el.classList.remove('has-scroll-overflow', 'can-scroll-start', 'can-scroll-end');
+    }
   }
 
   render() {
@@ -208,6 +212,13 @@ export class ContextMenu {
     this.el.classList.remove('is-hidden');
     this.position(wx, wy);
 
+    const scroller = this.el.querySelector('.ctx-grid');
+    if (scroller) {
+      scroller.addEventListener('scroll', () => this.updateScrollIndicators(), { passive: true });
+      scroller.addEventListener('wheel', (event) => this.onMenuWheel(event, scroller), { passive: false });
+    }
+    this.updateScrollIndicators();
+
     const closeBtn = this.el.querySelector('#ctx-close');
     if (closeBtn) closeBtn.addEventListener('click', () => this.close());
 
@@ -220,6 +231,40 @@ export class ContextMenu {
         if (ok) this.close();
       });
     });
+  }
+
+  onMenuWheel(event, scroller) {
+    if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
+
+    const delta = event.shiftKey && event.deltaY !== 0
+      ? event.deltaY
+      : event.deltaX || event.deltaY;
+    if (delta === 0) return;
+
+    const direction = getComputedStyle(scroller).direction === 'rtl' ? -1 : 1;
+    scroller.scrollBy({ left: delta * direction });
+    event.preventDefault();
+  }
+
+  updateScrollIndicators() {
+    if (!this.el) return;
+    const scroller = this.el.querySelector('.ctx-grid');
+    const cards = scroller ? scroller.querySelectorAll('.ctx-card') : [];
+    const hasOverflow = Boolean(scroller && scroller.scrollWidth > scroller.clientWidth + 1);
+    this.el.classList.toggle('has-scroll-overflow', hasOverflow);
+    this.el.classList.remove('can-scroll-start', 'can-scroll-end');
+    if (!hasOverflow || cards.length === 0) return;
+
+    const bounds = scroller.getBoundingClientRect();
+    const start = bounds.left + scroller.clientLeft;
+    const end = start + scroller.clientWidth;
+    const rtl = getComputedStyle(scroller).direction === 'rtl';
+    const first = cards[0].getBoundingClientRect();
+    const last = cards[cards.length - 1].getBoundingClientRect();
+    const canScrollStart = rtl ? first.right > end + 1 : first.left < start - 1;
+    const canScrollEnd = rtl ? last.left < start - 1 : last.right > end + 1;
+    this.el.classList.toggle('can-scroll-start', canScrollStart);
+    this.el.classList.toggle('can-scroll-end', canScrollEnd);
   }
 
   position(wx, wy) {
