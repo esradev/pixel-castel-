@@ -3536,3 +3536,519 @@ button.res-item:active {
   }
 }
 
+/* =====================================================================
+   Icon-First RTS Interface Redesign
+   Consistent medieval wood/stone/gold pixel-art controls with zero text clutter
+   ===================================================================== */
+
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* Shared Medieval Pixel Tooltip (desktop hover + mobile long-press) */
+.pixel-tooltip {
+  position: fixed;
+  z-index: 950;
+  pointer-events: none;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #f6e7c4;
+  background: linear-gradient(180deg, #4b3322 0%, #2a1b12 100%);
+  border: 2px solid #c99d4a;
+  box-shadow: 0 3px 0 #140d09, inset 0 1px 0 rgba(255, 228, 160, 0.35);
+  border-radius: 3px;
+  white-space: nowrap;
+  max-width: min(220px, calc(100vw - 16px));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.1s ease;
+}
+
+.pixel-tooltip.is-hidden {
+  display: none;
+}
+
+/* Top HUD speed icon button */
+.icon-btn.speed-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+.icon-btn.speed-icon-btn img {
+  width: 22px;
+  height: 22px;
+}
+
+/* Primary 7-Icon Navigation Dock (no permanent text labels) */
+.hud-bottom.icon-dock {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(6px + var(--safe-bottom));
+  z-index: 60;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  width: min(calc(100vw - 12px), 368px);
+  padding: 5px;
+  background: linear-gradient(180deg, #493121 0%, #2b1b12 100%);
+  border: 2px solid #8c663a;
+  border-radius: 6px;
+  box-shadow: 0 4px 0 #140d09, inset 0 1px 0 rgba(255, 226, 158, 0.25);
+}
+
+.hud-bottom.icon-dock.is-hidden {
+  display: none;
+}
+
+.dock-btn.icon-only {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  height: 44px;
+  padding: 4px;
+  background: linear-gradient(180deg, #5d3f2a 0%, #3b2618 100%);
+  border: 2px solid #755331;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.22), 0 2px 0 #1a110b;
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.1s ease, filter 0.1s ease;
+}
+
+.dock-btn.icon-only .dock-icon {
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+}
+
+.dock-btn.icon-only:hover {
+  border-color: #d9b25f;
+  filter: brightness(1.1);
+}
+
+.dock-btn.icon-only:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.4);
+}
+
+.dock-btn.icon-only.is-active {
+  background: linear-gradient(180deg, #8b622d 0%, #5c3c19 100%);
+  border-color: #f0cf79;
+  box-shadow: 0 0 0 1px rgba(240, 207, 121, 0.55), inset 0 1px 0 rgba(255, 240, 190, 0.45);
+}
+
+.dock-btn.icon-only:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+
+.dock-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  color: #1c120a;
+  background: #e5b74d;
+  border: 2px solid #24160d;
+  border-radius: 9px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+
+.dock-badge.is-warn {
+  background: #f2a93b;
+  color: #1c120a;
+}
+
+.dock-badge.is-alert {
+  background: #d9463c;
+  color: #fff6e6;
+}
+
+.dock-badge.is-hidden {
+  display: none;
+}
+
+/* Sheet Header Icon */
+.sheet-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sheet-head-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.sheet-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+
+.sheet-close img {
+  width: 20px;
+  height: 20px;
+}
+
+.info-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.info-modal-close img {
+  width: 18px;
+  height: 18px;
+}
+
+/* Placement Bar Action Icons (Rotate / Confirm / Cancel) */
+.placement-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.placement-actions .ctx-close-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+}
+
+.placement-actions .ctx-close-btn img {
+  width: 22px;
+  height: 22px;
+}
+
+.placement-actions .ctx-close-btn.is-rotate {
+  background: linear-gradient(180deg, #685038 0%, #443222 100%);
+  border-color: #d9b25f;
+}
+
+.placement-actions .ctx-close-btn.is-confirm {
+  background: linear-gradient(180deg, #4b7d3b 0%, #2d5122 100%);
+  border-color: #96e07f;
+}
+
+.placement-actions .ctx-close-btn.is-cancel {
+  background: linear-gradient(180deg, #8b362d 0%, #5c201a 100%);
+  border-color: #eb8478;
+}
+
+.placement-actions .ctx-close-btn.is-hidden {
+  display: none;
+}
+
+/* Icon-Only Action Buttons across Selection, Army, Workers, Kingdom & Map */
+.sel-icon-btn.is-icon-only {
+  position: relative;
+  min-width: 44px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+}
+
+.sel-icon-btn.is-icon-only img {
+  width: 26px;
+  height: 26px;
+}
+
+.sel-icon-btn.is-icon-only.is-mini {
+  min-width: 34px;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 3px;
+}
+
+.sel-icon-btn.is-icon-only.is-mini img {
+  width: 20px;
+  height: 20px;
+}
+
+.sel-icon-btn.is-active {
+  border-color: #f2d178;
+  box-shadow: 0 0 0 1px rgba(242, 209, 120, 0.5), inset 0 1px 0 rgba(255, 240, 195, 0.4);
+}
+
+.sel-badge-num {
+  position: absolute;
+  bottom: 2px;
+  right: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff3d2;
+  background: rgba(28, 18, 10, 0.85);
+  border-radius: 3px;
+  padding: 0 3px;
+  line-height: 1.2;
+}
+
+.sel-icon-btn.is-recruit {
+  min-width: 58px;
+  padding: 4px 6px;
+  gap: 2px;
+}
+
+.sel-icon-btn.is-recruit > img {
+  width: 26px;
+  height: 26px;
+}
+
+.sel-cost-mini img {
+  width: 12px;
+  height: 12px;
+  vertical-align: middle;
+}
+
+/* Pixel Info Icon Button (replaces text "!") */
+.item-info-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.item-info-button img {
+  width: 20px;
+  height: 20px;
+  filter: drop-shadow(0 1px 0 #140d09);
+  transition: transform 0.08s ease, filter 0.1s ease;
+}
+
+.item-info-button:hover img {
+  transform: scale(1.08);
+  filter: brightness(1.12) drop-shadow(0 1px 0 #140d09);
+}
+
+.item-info-button:active img {
+  transform: scale(0.95);
+}
+
+/* Category Icon Tabs in Building Menu */
+.cat-tab.is-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 36px;
+  padding: 4px;
+}
+
+.cat-tab.is-icon img {
+  width: 22px;
+  height: 22px;
+}
+
+/* Market Buy / Sell Icon Tabs */
+.trade-tab.is-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 32px;
+  padding: 2px 6px;
+}
+
+.trade-tab.is-icon img {
+  width: 20px;
+  height: 20px;
+}
+
+/* Compact Icon-Stat Tiles & Action Strips inside Management Panels */
+.icon-stat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 4px;
+}
+
+.icon-stat-tile .stat-icon,
+.modal-stat .stat-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.icon-action-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+
+/* Settings & Pause Modal Icon Controls */
+.setting-icon-label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.icon-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 36px;
+  min-height: 32px;
+  padding: 4px 7px;
+}
+
+.icon-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+}
+
+.icon-cta-btn .btn-icon {
+  width: 26px;
+  height: 26px;
+  margin: 0;
+}
+
+.modal-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.icon-grid-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 6px;
+}
+
+.icon-grid-btn .btn-icon {
+  width: 26px;
+  height: 26px;
+  margin: 0;
+}
+
+.econ-warn-bar img {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+/* Bottom Clearance Above the 7-Icon Primary Dock */
+.camera-controls {
+  right: 10px;
+  bottom: calc(68px + var(--safe-bottom));
+}
+
+.selection-panel,
+.placement-bar,
+.bottom-sheet {
+  bottom: calc(66px + var(--safe-bottom));
+}
+
+@media (min-width: 720px) {
+  .hud-bottom.icon-dock {
+    width: auto;
+    gap: 6px;
+    padding: 6px 8px;
+    bottom: 12px;
+  }
+  .dock-btn.icon-only {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+  .camera-controls {
+    right: 16px;
+    bottom: 16px;
+  }
+  .selection-panel,
+  .placement-bar,
+  .bottom-sheet {
+    bottom: 72px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .hud-bottom.icon-dock {
+    bottom: calc(4px + var(--safe-bottom));
+    padding: 4px;
+  }
+  .dock-btn.icon-only {
+    height: 38px;
+    min-height: 38px;
+  }
+  .selection-panel,
+  .placement-bar,
+  .bottom-sheet {
+    bottom: calc(56px + var(--safe-bottom));
+  }
+  .camera-controls {
+    bottom: calc(56px + var(--safe-bottom));
+  }
+  .sel-icon-btn.is-icon-only {
+    min-width: 40px;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+  }
+}

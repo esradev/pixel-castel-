@@ -23,6 +23,7 @@ import { createConstructionStages } from './constructionSprites.js';
 import { createBiomeSprites } from './biomeSprites.js';
 import { createEconomySprites } from './economySprites.js';
 import { createBuildingSpriteBundle } from './art/buildingAssembler.js';
+import { createExtraUIIcons } from './art/icons.js';
 
 const R = RAMPS;
 
@@ -1477,6 +1478,6 @@ export function createSpriteLibrary() {
     icons: {},
   };
 
-  sprites.icons = { ...buildIcons(sprites), ...econ.icons };
+  sprites.icons = { ...buildIcons(sprites), ...econ.icons, ...createExtraUIIcons() };
   return sprites;
 }

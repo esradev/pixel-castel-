@@ -34,35 +34,44 @@ export class ManagementPanels {
     const canArcher = hasBarracks && g.canAfford(UNIT_DEFS.archer.cost) && popUsed < popCap;
     const canGuard = hasBarracks && g.canAfford(UNIT_DEFS.royal_guard.cost);
 
+    const ic = this.sprites.icons;
     container.innerHTML = `
       <div class="sheet-grid compact-5">
-        <div class="stat-tile"><div class="stat-label">King</div><div class="stat-value">${king ? 'Alive' : 'Fallen'}</div></div>
-        <div class="stat-tile"><div class="stat-label">Royal Grd</div><div class="stat-value">${guards}</div></div>
-        <div class="stat-tile"><div class="stat-label">Swordsmen</div><div class="stat-value">${swords + elite}</div></div>
-        <div class="stat-tile"><div class="stat-label">Archers</div><div class="stat-value">${archers}</div></div>
-        <div class="stat-tile"><div class="stat-label">Total</div><div class="stat-value">${playerUnits.length}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="King"><img class="stat-icon pixel-img" src="${ic.crown}" alt="" /><div class="stat-value">${king ? '1' : '0'}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="Royal Guards"><img class="stat-icon pixel-img" src="${ic.royal_guard || ic.shield}" alt="" /><div class="stat-value">${guards}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="Swordsmen"><img class="stat-icon pixel-img" src="${ic.swordsman}" alt="" /><div class="stat-value">${swords + elite}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="Archers"><img class="stat-icon pixel-img" src="${ic.archer}" alt="" /><div class="stat-value">${archers}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="Population"><img class="stat-icon pixel-img" src="${ic.pop}" alt="" /><div class="stat-value">${popUsed}/${popCap}</div></div>
       </div>
-      <div class="sheet-actions">
-        <button type="button" class="wood-btn royal small" id="army-train-sword" ${canSword ? '' : 'disabled'}>
-          <img class="btn-icon pixel-img" src="${this.sprites.icons.swordsman}" alt="" />+ Swordsman (${UNIT_DEFS.swordsman.cost.food}F ${UNIT_DEFS.swordsman.cost.gold}G)
-        </button>
-        <button type="button" class="item-info-button" data-info-kind="unit" data-info-id="swordsman" aria-label="About swordsmen">!</button>
-        <button type="button" class="wood-btn royal small" id="army-train-archer" ${canArcher ? '' : 'disabled'}>
-          <img class="btn-icon pixel-img" src="${this.sprites.icons.archer}" alt="" />+ Archer (${UNIT_DEFS.archer.cost.food}F ${UNIT_DEFS.archer.cost.gold}G)
-        </button>
-        <button type="button" class="item-info-button" data-info-kind="unit" data-info-id="archer" aria-label="About archers">!</button>
-        <button type="button" class="wood-btn small" id="army-train-guard" ${canGuard ? '' : 'disabled'}>
-          <img class="btn-icon pixel-img" src="${this.sprites.icons.royal_guard || this.sprites.icons.swordsman}" alt="" />+ Guard (${UNIT_DEFS.royal_guard.cost.food}F ${UNIT_DEFS.royal_guard.cost.gold}G)
-        </button>
-        <button type="button" class="item-info-button" data-info-kind="unit" data-info-id="royal_guard" aria-label="About Royal Guards">!</button>
-        <button type="button" class="wood-btn small" id="army-sel-all">Select All</button>
-        <button type="button" class="wood-btn small" id="army-sel-vis">Select Visible</button>
-        <button type="button" class="wood-btn small" id="army-cmd-move"><img class="btn-icon pixel-img" src="${this.sprites.icons.move}" alt="" />Move</button>
-        <button type="button" class="wood-btn small" id="army-cmd-attack"><img class="btn-icon pixel-img" src="${this.sprites.icons.attack}" alt="" />Attack</button>
-        <button type="button" class="wood-btn small" id="army-cmd-stop"><img class="btn-icon pixel-img" src="${this.sprites.icons.stop}" alt="" />Stop</button>
-        <button type="button" class="wood-btn danger small" id="army-call-raid">Call Raid Now</button>
+      <div class="sheet-actions icon-action-strip">
+        <div class="recruit-wrap">
+          <button type="button" class="sel-icon-btn is-recruit ${canSword ? 'is-royal' : ''}" id="army-train-sword" data-tooltip="Train Swordsman" aria-label="Train Swordsman" ${canSword ? '' : 'disabled'}>
+            <img class="pixel-img" src="${ic.swordsman}" alt="" />
+            <span class="sel-cost-mini"><img class="pixel-img" src="${ic.food}" alt="" />${UNIT_DEFS.swordsman.cost.food} <img class="pixel-img" src="${ic.gold}" alt="" />${UNIT_DEFS.swordsman.cost.gold}</span>
+          </button>
+          <button type="button" class="item-info-button recruit-info" data-info-kind="unit" data-info-id="swordsman" data-tooltip="Swordsman" aria-label="Swordsman"><img class="pixel-img" src="${ic.info}" alt="" /></button>
+        </div>
+        <div class="recruit-wrap">
+          <button type="button" class="sel-icon-btn is-recruit ${canArcher ? 'is-royal' : ''}" id="army-train-archer" data-tooltip="Train Archer" aria-label="Train Archer" ${canArcher ? '' : 'disabled'}>
+            <img class="pixel-img" src="${ic.archer}" alt="" />
+            <span class="sel-cost-mini"><img class="pixel-img" src="${ic.food}" alt="" />${UNIT_DEFS.archer.cost.food} <img class="pixel-img" src="${ic.gold}" alt="" />${UNIT_DEFS.archer.cost.gold}</span>
+          </button>
+          <button type="button" class="item-info-button recruit-info" data-info-kind="unit" data-info-id="archer" data-tooltip="Archer" aria-label="Archer"><img class="pixel-img" src="${ic.info}" alt="" /></button>
+        </div>
+        <div class="recruit-wrap">
+          <button type="button" class="sel-icon-btn is-recruit ${canGuard ? 'is-royal' : ''}" id="army-train-guard" data-tooltip="Train Royal Guard" aria-label="Train Royal Guard" ${canGuard ? '' : 'disabled'}>
+            <img class="pixel-img" src="${ic.royal_guard || ic.swordsman}" alt="" />
+            <span class="sel-cost-mini"><img class="pixel-img" src="${ic.food}" alt="" />${UNIT_DEFS.royal_guard.cost.food} <img class="pixel-img" src="${ic.gold}" alt="" />${UNIT_DEFS.royal_guard.cost.gold}</span>
+          </button>
+          <button type="button" class="item-info-button recruit-info" data-info-kind="unit" data-info-id="royal_guard" data-tooltip="Royal Guard" aria-label="Royal Guard"><img class="pixel-img" src="${ic.info}" alt="" /></button>
+        </div>
+        <button type="button" class="sel-icon-btn is-icon-only" id="army-sel-all" data-tooltip="Select All" aria-label="Select All"><img class="pixel-img" src="${ic.selectAll}" alt="" /></button>
+        <button type="button" class="sel-icon-btn is-icon-only" id="army-sel-vis" data-tooltip="Select Visible" aria-label="Select Visible"><img class="pixel-img" src="${ic.selectVisible}" alt="" /></button>
+        <button type="button" class="sel-icon-btn is-icon-only" id="army-cmd-move" data-tooltip="Move" aria-label="Move"><img class="pixel-img" src="${ic.move}" alt="" /></button>
+        <button type="button" class="sel-icon-btn is-icon-only is-royal" id="army-cmd-attack" data-tooltip="Attack" aria-label="Attack"><img class="pixel-img" src="${ic.attack}" alt="" /></button>
+        <button type="button" class="sel-icon-btn is-icon-only" id="army-cmd-stop" data-tooltip="Stop" aria-label="Stop"><img class="pixel-img" src="${ic.stop}" alt="" /></button>
+        <button type="button" class="sel-icon-btn is-icon-only is-danger" id="army-call-raid" data-tooltip="Call Raid" aria-label="Call Raid"><img class="pixel-img" src="${ic.raidHorn}" alt="" /></button>
       </div>
-      <p class="sheet-note">${hasBarracks ? 'Pop ' + popUsed + '/' + popCap + ' (House = +3 Pop; Royal Retinue exempt) · Use Move/Attack or right-click.' : 'Build a Barracks first to train new soldiers. Your Royal Retinue guards the King.'}</p>
     `;
 
     const bind = (id, fn) => document.getElementById(id).addEventListener('click', fn);
@@ -100,19 +109,20 @@ export class ManagementPanels {
       g.canAfford(WORKER_CONFIG.cost) &&
       qLen < 5;
 
+    const ic = this.sprites.icons;
     const listHtml = g.workers
       .map((w) => {
         const info = getWorkerStatusInfo(w, g.buildings);
         return `
           <div class="worker-row">
-            <img class="pixel-img worker-row-icon" src="${this.sprites.icons.worker}" alt="" />
+            <img class="pixel-img worker-row-icon" src="${ic.worker}" alt="" />
             <div class="worker-row-meta">
               <strong>${w.name}</strong>
               <span>${info.status} · ${info.task}</span>
             </div>
             <div class="worker-row-actions">
-              <button type="button" class="wood-btn small" data-sel-worker="${w.id}">Select</button>
-              <button type="button" class="wood-btn danger small" data-cancel-worker="${w.id}" ${info.busy ? '' : 'disabled'}>Cancel</button>
+              <button type="button" class="sel-icon-btn is-icon-only is-mini" data-sel-worker="${w.id}" data-tooltip="Select" aria-label="Select"><img class="pixel-img" src="${ic.selectVisible}" alt="" /></button>
+              <button type="button" class="sel-icon-btn is-icon-only is-mini is-danger" data-cancel-worker="${w.id}" data-tooltip="Stop" aria-label="Stop" ${info.busy ? '' : 'disabled'}><img class="pixel-img" src="${ic.stop}" alt="" /></button>
             </div>
           </div>
         `;
@@ -121,21 +131,22 @@ export class ManagementPanels {
 
     container.innerHTML = `
       <div class="sheet-grid compact-5">
-        <div class="stat-tile"><div class="stat-label">Total</div><div class="stat-value">${sum.total}</div></div>
-        <div class="stat-tile"><div class="stat-label">Free</div><div class="stat-value">${sum.available}</div></div>
-        <div class="stat-tile"><div class="stat-label">Employed</div><div class="stat-value">${sum.employed}</div></div>
-        <div class="stat-tile"><div class="stat-label">Hauling</div><div class="stat-value">${sum.transporting}</div></div>
-        <div class="stat-tile"><div class="stat-label">Build/Rep</div><div class="stat-value">${sum.constructing + sum.repairing}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="Total Workers"><img class="stat-icon pixel-img" src="${ic.worker}" alt="" /><div class="stat-value">${sum.total}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="Free Workers"><img class="stat-icon pixel-img" src="${ic.check}" alt="" /><div class="stat-value">${sum.available}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="Employed"><img class="stat-icon pixel-img" src="${ic.axe}" alt="" /><div class="stat-value">${sum.employed}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="Hauling"><img class="stat-icon pixel-img" src="${ic.box}" alt="" /><div class="stat-value">${sum.transporting}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="Building / Repairing"><img class="stat-icon pixel-img" src="${ic.hammer}" alt="" /><div class="stat-value">${sum.constructing + sum.repairing}</div></div>
       </div>
-      <div class="sheet-actions">
-        <button type="button" class="wood-btn royal small" id="wk-recruit" ${canRecruit ? '' : 'disabled'}>
-          <img class="btn-icon pixel-img" src="${this.sprites.icons.worker}" alt="" />Recruit (${WORKER_CONFIG.cost.gold}G ${WORKER_CONFIG.cost.food}F)${qLen > 0 ? ` [${qLen}]` : ''}
+      <div class="sheet-actions icon-action-strip">
+        <button type="button" class="sel-icon-btn is-recruit ${canRecruit ? 'is-royal' : ''}" id="wk-recruit" data-tooltip="Recruit Worker" aria-label="Recruit Worker" ${canRecruit ? '' : 'disabled'}>
+          <img class="pixel-img" src="${ic.worker}" alt="" />
+          <span class="sel-cost-mini"><img class="pixel-img" src="${ic.gold}" alt="" />${WORKER_CONFIG.cost.gold} <img class="pixel-img" src="${ic.food}" alt="" />${WORKER_CONFIG.cost.food}${qLen > 0 ? ` [${qLen}]` : ''}</span>
         </button>
-        <button type="button" class="wood-btn ${g.autoRepairEnabled ? 'royal' : ''} small" id="wk-autorepair">
-          <img class="btn-icon pixel-img" src="${this.sprites.icons.repair}" alt="" />Auto-Repair: ${g.autoRepairEnabled ? 'On' : 'Off'}
+        <button type="button" class="sel-icon-btn is-icon-only ${g.autoRepairEnabled ? 'is-royal is-active' : ''}" id="wk-autorepair" data-tooltip="Auto-Repair: ${g.autoRepairEnabled ? 'On' : 'Off'}" aria-label="Auto-Repair">
+          <img class="pixel-img" src="${ic.autoRepair}" alt="" />
         </button>
-        <button type="button" class="wood-btn small" id="wk-repair-mode">
-          <img class="btn-icon pixel-img" src="${this.sprites.icons.hammer}" alt="" />Repair Tool
+        <button type="button" class="sel-icon-btn is-icon-only" id="wk-repair-mode" data-tooltip="Repair Tool" aria-label="Repair Tool">
+          <img class="pixel-img" src="${ic.repair}" alt="" />
         </button>
       </div>
       <div class="worker-list">${listHtml}</div>
@@ -218,22 +229,23 @@ export class ManagementPanels {
             .join('')
         : '<div class="econ-empty">No production buildings yet. Build a Woodcutter\'s Hut, Quarry, Farm, or Gold Mine.</div>';
 
+    const ic = this.sprites.icons;
     container.innerHTML = `
       <div class="econ-res-grid">${storageHtml}</div>
       <div class="sheet-grid compact-5" style="margin-top:8px">
-        <div class="stat-tile"><div class="stat-label">Pop</div><div class="stat-value">${popBreak.used}/${popBreak.cap}</div></div>
-        <div class="stat-tile"><div class="stat-label">Workers</div><div class="stat-value">${wSum.total}</div></div>
-        <div class="stat-tile"><div class="stat-label">Free</div><div class="stat-value">${wSum.available}</div></div>
-        <div class="stat-tile"><div class="stat-label">Soldiers</div><div class="stat-value">${popBreak.soldiers}</div></div>
-        <div class="stat-tile"><div class="stat-label">Wave</div><div class="stat-value">${g.waveNumber}/${RAID_WAVES.length}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="Population"><img class="stat-icon pixel-img" src="${ic.pop}" alt="" /><div class="stat-value">${popBreak.used}/${popBreak.cap}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="Workers"><img class="stat-icon pixel-img" src="${ic.worker}" alt="" /><div class="stat-value">${wSum.total}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="Free Workers"><img class="stat-icon pixel-img" src="${ic.check}" alt="" /><div class="stat-value">${wSum.available}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="Soldiers"><img class="stat-icon pixel-img" src="${ic.swordsman}" alt="" /><div class="stat-value">${popBreak.soldiers}</div></div>
+        <div class="stat-tile icon-stat-tile" data-tooltip="Wave"><img class="stat-icon pixel-img" src="${ic.raidHorn}" alt="" /><div class="stat-value">${g.waveNumber}/${RAID_WAVES.length}</div></div>
       </div>
-      ${warnings.length > 0 ? `<div class="econ-warn-bar" style="margin-top:6px">${warnings.length} Economy Alert${warnings.length === 1 ? '' : 's'}: ${warnings[0].name} — ${warnings[0].reason}</div>` : ''}
+      ${warnings.length > 0 ? `<div class="econ-warn-bar" style="margin-top:6px"><img class="pixel-img" src="${ic.warn}" alt="" />${warnings.length}: ${warnings[0].name} — ${warnings[0].reason}</div>` : ''}
       <div class="econ-wp-list">${wpHtml}</div>
-      <div class="sheet-actions" style="margin-top:8px">
-        <button type="button" class="wood-btn small" id="k-center">Center Keep</button>
-        ${market ? `<button type="button" class="wood-btn royal small" id="k-market">Open Market</button>` : ''}
-        <button type="button" class="wood-btn ${g.autoRepairEnabled ? 'royal' : ''} small" id="k-autorepair">Auto-Repair: ${g.autoRepairEnabled ? 'On' : 'Off'}</button>
-        <button type="button" class="wood-btn danger small" id="k-restart">Restart</button>
+      <div class="sheet-actions icon-action-strip" style="margin-top:8px">
+        <button type="button" class="sel-icon-btn is-icon-only" id="k-center" data-tooltip="Center Keep" aria-label="Center Keep"><img class="pixel-img" src="${ic.home}" alt="" /></button>
+        ${market ? `<button type="button" class="sel-icon-btn is-icon-only is-royal" id="k-market" data-tooltip="Open Market" aria-label="Open Market"><img class="pixel-img" src="${ic.market}" alt="" /></button>` : ''}
+        <button type="button" class="sel-icon-btn is-icon-only ${g.autoRepairEnabled ? 'is-royal is-active' : ''}" id="k-autorepair" data-tooltip="Auto-Repair: ${g.autoRepairEnabled ? 'On' : 'Off'}" aria-label="Auto-Repair"><img class="pixel-img" src="${ic.autoRepair}" alt="" /></button>
+        <button type="button" class="sel-icon-btn is-icon-only is-danger" id="k-restart" data-tooltip="Restart" aria-label="Restart"><img class="pixel-img" src="${ic.restart}" alt="" /></button>
       </div>
     `;
 
@@ -272,6 +284,7 @@ export class ManagementPanels {
 
   renderMap(container, closeSheet) {
     const g = this.game;
+    const ic = this.sprites.icons;
     container.innerHTML = `
       <div class="map-panel-layout">
         <div class="minimap-wrap">
@@ -279,19 +292,18 @@ export class ManagementPanels {
         </div>
         <div class="map-controls">
           <div class="map-legend">
-            <span><i class="lg-dot lg-keep"></i>Keep</span>
-            <span><i class="lg-dot lg-bldg"></i>Buildings</span>
-            <span><i class="lg-dot lg-army"></i>Soldiers</span>
-            <span><i class="lg-dot lg-worker"></i>Workers</span>
-            <span><i class="lg-dot lg-enemy"></i>Raiders</span>
+            <span data-tooltip="Keep"><i class="lg-dot lg-keep"></i><img class="legend-icon pixel-img" src="${ic.keep}" alt="" /></span>
+            <span data-tooltip="Buildings"><i class="lg-dot lg-bldg"></i><img class="legend-icon pixel-img" src="${ic.house}" alt="" /></span>
+            <span data-tooltip="Soldiers"><i class="lg-dot lg-army"></i><img class="legend-icon pixel-img" src="${ic.swordsman}" alt="" /></span>
+            <span data-tooltip="Workers"><i class="lg-dot lg-worker"></i><img class="legend-icon pixel-img" src="${ic.worker}" alt="" /></span>
+            <span data-tooltip="Raiders"><i class="lg-dot lg-enemy"></i><img class="legend-icon pixel-img" src="${ic.attack}" alt="" /></span>
           </div>
-          <div class="sheet-actions">
-            <button type="button" class="wood-btn royal small" id="map-keep">Keep</button>
-            <button type="button" class="wood-btn small" id="map-barracks">Barracks</button>
-            <button type="button" class="wood-btn small" id="map-west">West Gate</button>
-            <button type="button" class="wood-btn small" id="map-east">East Gate</button>
+          <div class="sheet-actions icon-action-strip">
+            <button type="button" class="sel-icon-btn is-icon-only is-royal" id="map-keep" data-tooltip="Keep" aria-label="Keep"><img class="pixel-img" src="${ic.home}" alt="" /></button>
+            <button type="button" class="sel-icon-btn is-icon-only" id="map-barracks" data-tooltip="Barracks" aria-label="Barracks"><img class="pixel-img" src="${ic.barracks}" alt="" /></button>
+            <button type="button" class="sel-icon-btn is-icon-only" id="map-west" data-tooltip="West Gate" aria-label="West Gate"><img class="pixel-img" src="${ic.westGate}" alt="" /></button>
+            <button type="button" class="sel-icon-btn is-icon-only" id="map-east" data-tooltip="East Gate" aria-label="East Gate"><img class="pixel-img" src="${ic.eastGate}" alt="" /></button>
           </div>
-          <p class="sheet-note">Tap or click anywhere on the parchment map to jump your camera there.</p>
         </div>
       </div>
     `;

@@ -180,6 +180,7 @@ export class ContextMenu {
               data-ctx-build="${id}"
               data-ctx-tx="${anchorTx}"
               data-ctx-ty="${anchorTy}"
+              data-tooltip="${def.name}"
               aria-label="${def.name}"
               aria-disabled="${affordable ? 'false' : 'true'}"
             >
@@ -187,7 +188,6 @@ export class ContextMenu {
               <div class="ctx-card-art">
                 <img class="pixel-img" src="${ic[id]}" alt="${def.name}" />
               </div>
-              <div class="ctx-card-title">${def.name}</div>
               <div class="ctx-card-meta">${metaChips.join('')}</div>
               <div class="ctx-cost-row">${renderCostChips(def.cost, g.resources, ic)}</div>
             </button>
@@ -196,8 +196,9 @@ export class ContextMenu {
               class="item-info-button ctx-info-btn"
               data-info-kind="building"
               data-info-id="${id}"
+              data-tooltip="${def.name}"
               aria-label="${def.name}"
-            >!</button>
+            ><img class="pixel-img" src="${ic.info}" alt="" /></button>
           </div>
         `;
       })
@@ -206,7 +207,7 @@ export class ContextMenu {
     this.el.innerHTML = `
       <div class="ctx-head">
         <div class="ctx-env-strip">${badges.join('')}</div>
-        <button type="button" class="ctx-close-btn" id="ctx-close" aria-label="Close">
+        <button type="button" class="ctx-close-btn" id="ctx-close" data-tooltip="Close" aria-label="Close">
           <img class="pixel-img" src="${ic.close}" alt="" />
         </button>
       </div>

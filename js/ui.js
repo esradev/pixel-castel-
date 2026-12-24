@@ -16,6 +16,7 @@ import {
 } from './ui/Overlays.js';
 import { WelcomeScreen } from './ui/WelcomeScreen.js';
 import { getInfoDetails, InfoModal } from './ui/InfoModal.js';
+import { TooltipController } from './ui/Tooltip.js';
 
 export class UIController {
   constructor(game, sprites) {
@@ -25,6 +26,7 @@ export class UIController {
 
     this.el = {
       hudTop: document.getElementById('hud-top'),
+      hudBottom: document.getElementById('hud-bottom'),
       cameraControls: document.getElementById('camera-controls'),
       titleOverlay: document.getElementById('title-overlay'),
       raidBanner: document.getElementById('raid-banner'),
@@ -34,9 +36,12 @@ export class UIController {
       placementIcon: document.getElementById('placement-icon'),
       placementTitle: document.getElementById('placement-title'),
       placementHint: document.getElementById('placement-hint'),
+      btnRotatePlace: document.getElementById('btn-rotate-place'),
+      btnConfirmPlace: document.getElementById('btn-confirm-place'),
       contextMenu: document.getElementById('context-menu'),
       selectionPanel: document.getElementById('selection-panel'),
       bottomSheet: document.getElementById('bottom-sheet'),
+      sheetIcon: document.getElementById('sheet-icon'),
       sheetTitle: document.getElementById('sheet-title'),
       sheetBody: document.getElementById('sheet-body'),
       stateModal: document.getElementById('state-modal'),
@@ -52,8 +57,10 @@ export class UIController {
       resPop: document.getElementById('res-pop'),
       btnSpeed: document.getElementById('btn-speed'),
       btnPause: document.getElementById('btn-pause'),
-      btnQuickBuild: document.getElementById('btn-quick-build'),
-      btnQuickMap: document.getElementById('btn-quick-map'),
+      btnDockMarket: document.getElementById('btn-dock-market'),
+      badgeKingdom: document.getElementById('badge-kingdom'),
+      badgeWorkers: document.getElementById('badge-workers'),
+      badgeArmy: document.getElementById('badge-army'),
     };
 
     // Component instances
@@ -91,6 +98,7 @@ export class UIController {
     );
     this.welcomeScreen = new WelcomeScreen(game, sprites, this.el.titleOverlay, this.settingsPanel);
     this.infoModal = new InfoModal(this.el.infoModal, sprites);
+    this.tooltips = new TooltipController();
 
     this.hydrateStaticIcons();
     this.bindEvents();
@@ -109,10 +117,14 @@ export class UIController {
       this.el.btnPause.innerHTML = `<img class="pixel-img" src="${
         this.game.state === 'PAUSED' ? this.sprites.icons.play : this.sprites.icons.pause
       }" alt="" />`;
+      this.el.btnPause.setAttribute('data-tooltip', this.game.state === 'PAUSED' ? 'Resume' : 'Pause');
     }
     if (this.el.btnSpeed) {
-      this.el.btnSpeed.textContent = `${this.game.gameSpeed}x`;
-      this.el.btnSpeed.classList.toggle('is-fast', this.game.gameSpeed > 1);
+      const spd = this.game.gameSpeed;
+      const key = spd >= 2 ? 'speed3' : spd > 1 ? 'speed2' : 'speed1';
+      this.el.btnSpeed.innerHTML = `<img class="pixel-img" src="${this.sprites.icons[key]}" alt="" />`;
+      this.el.btnSpeed.setAttribute('data-tooltip', `${spd}x`);
+      this.el.btnSpeed.classList.toggle('is-fast', spd > 1);
     }
   }
 
@@ -133,11 +145,12 @@ export class UIController {
       item.addEventListener('click', () => this.toggleSheet('kingdom'));
     });
 
-    if (this.el.btnQuickBuild) {
-      this.el.btnQuickBuild.addEventListener('click', () => this.toggleSheet('build'));
-    }
-    if (this.el.btnQuickMap) {
-      this.el.btnQuickMap.addEventListener('click', () => this.toggleSheet('map'));
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => this.toggleSheet(btn.getAttribute('data-tab')));
+    });
+
+    if (this.el.btnDockMarket) {
+      this.el.btnDockMarket.addEventListener('click', () => this.game.openMarketOrBuild());
     }
 
     const zoomIn = document.getElementById('btn-zoom-in');
@@ -150,6 +163,8 @@ export class UIController {
     if (zoomOut) zoomOut.addEventListener('click', () => this.game.setZoom(this.game.camera.zoom * 0.82));
     if (centerKeep) centerKeep.addEventListener('click', () => this.game.centerOnKeep());
     if (cancelPlace) cancelPlace.addEventListener('click', () => this.game.cancelAction());
+    if (this.el.btnRotatePlace) this.el.btnRotatePlace.addEventListener('click', () => this.game.rotatePlacementVariant());
+    if (this.el.btnConfirmPlace) this.el.btnConfirmPlace.addEventListener('click', () => this.game.confirmPlacement());
     if (closeSheet) closeSheet.addEventListener('click', () => this.closeSheet());
 
     window.addEventListener('resize', () => {
@@ -160,6 +175,7 @@ export class UIController {
   showPlayingHUD() {
     this.welcomeScreen.hide();
     this.el.hudTop.classList.remove('is-hidden');
+    if (this.el.hudBottom) this.el.hudBottom.classList.remove('is-hidden');
     this.el.cameraControls.classList.remove('is-hidden');
     this.el.raidBanner.classList.remove('is-hidden');
     this.syncAll();
@@ -168,6 +184,7 @@ export class UIController {
   showTitleScreen() {
     this.welcomeScreen.show();
     this.el.hudTop.classList.add('is-hidden');
+    if (this.el.hudBottom) this.el.hudBottom.classList.add('is-hidden');
     this.el.cameraControls.classList.add('is-hidden');
     this.el.raidBanner.classList.add('is-hidden');
     this.el.selectionPanel.classList.add('is-hidden');
@@ -220,11 +237,29 @@ export class UIController {
   }
 
   updateDockTabs() {
-    if (this.el.btnQuickBuild) {
-      this.el.btnQuickBuild.classList.toggle('is-active', this.activeSheet === 'build');
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.getAttribute('data-tab') === this.activeSheet);
+    });
+  }
+
+  updateDockBadges() {
+    const g = this.game;
+    if (this.el.badgeWorkers) {
+      const idle = g.workers.filter((w) => !w.workplaceId && w.state === 'IDLE').length;
+      this.el.badgeWorkers.textContent = idle > 0 ? String(idle) : '';
+      this.el.badgeWorkers.classList.toggle('is-hidden', idle <= 0);
     }
-    if (this.el.btnQuickMap) {
-      this.el.btnQuickMap.classList.toggle('is-active', this.activeSheet === 'map');
+    if (this.el.badgeArmy) {
+      const enemies = g.units.filter((u) => u.team === 'enemy' && u.hp > 0).length;
+      this.el.badgeArmy.textContent = enemies > 0 ? String(enemies) : '';
+      this.el.badgeArmy.classList.toggle('is-hidden', enemies <= 0);
+      this.el.badgeArmy.classList.toggle('is-alert', enemies > 0);
+    }
+    if (this.el.badgeKingdom) {
+      const warnCount = g.economy ? g.economy.getSnapshot(g).warnings.length : 0;
+      this.el.badgeKingdom.textContent = warnCount > 0 ? String(warnCount) : '';
+      this.el.badgeKingdom.classList.toggle('is-hidden', warnCount <= 0);
+      this.el.badgeKingdom.classList.toggle('is-warn', warnCount > 0);
     }
   }
 
@@ -232,6 +267,19 @@ export class UIController {
     if (!this.activeSheet) return;
     const close = () => this.closeSheet();
     const rerender = () => this.renderSheetContent();
+    const ic = this.sprites.icons;
+
+    const iconMap = {
+      build: ic.house,
+      army: ic.attack,
+      workers: ic.worker,
+      kingdom: ic.crown,
+      map: ic.map,
+      settings: ic.settings,
+    };
+    if (this.el.sheetIcon && iconMap[this.activeSheet]) {
+      this.el.sheetIcon.src = iconMap[this.activeSheet];
+    }
 
     switch (this.activeSheet) {
       case 'build':
@@ -323,6 +371,7 @@ export class UIController {
   syncAll() {
     this.syncResources();
     this.syncWaveBanner();
+    this.updateDockBadges();
     this.renderCommandModeBar();
     this.renderSelectionPanel();
     this.updateTopButtons();

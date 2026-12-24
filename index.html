@@ -25,26 +25,26 @@
     <div id="game-shell" class="game-shell">
       <canvas id="game-canvas" class="game-canvas" aria-label="Crownhold medieval strategy map"></canvas>
 
-      <!-- ZONE A: Minimal Persistent Top Bar (Wood, Stone, Gold, Food, Pop, Speed, Pause) -->
+      <!-- ZONE A: Minimal Icon-First Top Bar (Wood, Stone, Gold, Food, Pop, Speed, Pause) -->
       <header id="hud-top" class="hud-top is-hidden" aria-label="Kingdom resources">
         <div class="resource-strip">
-          <button type="button" class="res-item" data-res="wood" aria-label="Wood">
+          <button type="button" class="res-item" data-res="wood" data-tooltip="Wood" aria-label="Wood">
             <img class="res-icon pixel-img" data-icon="wood" alt="Wood" />
             <span class="res-val" id="res-wood">150</span>
           </button>
-          <button type="button" class="res-item" data-res="stone" aria-label="Stone">
+          <button type="button" class="res-item" data-res="stone" data-tooltip="Stone" aria-label="Stone">
             <img class="res-icon pixel-img" data-icon="stone" alt="Stone" />
             <span class="res-val" id="res-stone">50</span>
           </button>
-          <button type="button" class="res-item" data-res="gold" aria-label="Gold">
+          <button type="button" class="res-item" data-res="gold" data-tooltip="Gold" aria-label="Gold">
             <img class="res-icon pixel-img" data-icon="gold" alt="Gold" />
             <span class="res-val" id="res-gold">50</span>
           </button>
-          <button type="button" class="res-item" data-res="food" aria-label="Food">
+          <button type="button" class="res-item" data-res="food" data-tooltip="Food" aria-label="Food">
             <img class="res-icon pixel-img" data-icon="food" alt="Food" />
             <span class="res-val" id="res-food">100</span>
           </button>
-          <button type="button" class="res-item" data-res="pop" aria-label="Population">
+          <button type="button" class="res-item" data-res="pop" data-tooltip="Population" aria-label="Population">
             <img class="res-icon pixel-img" data-icon="pop" alt="Population" />
             <span class="res-val" id="res-pop">3/3</span>
           </button>
@@ -53,21 +53,25 @@
         <div class="hud-top-actions">
           <button
             type="button"
-            class="speed-btn"
+            class="icon-btn speed-icon-btn"
             id="btn-speed"
+            data-tooltip="Speed"
             aria-label="Game speed"
-          >1x</button>
+          >
+            <img class="pixel-img" data-icon="speed1" alt="" />
+          </button>
           <button
             type="button"
             class="icon-btn"
             id="btn-pause"
+            data-tooltip="Pause"
             aria-label="Pause"
           ></button>
         </div>
       </header>
 
       <!-- Subtle Raid Warning Indicator (icon + short counter) -->
-      <div id="raid-banner" class="raid-banner is-hidden" role="status" aria-live="polite">
+      <div id="raid-banner" class="raid-banner is-hidden" role="status" aria-live="polite" data-tooltip="Raid">
         <img class="raid-icon pixel-img" data-icon="attack" alt="" />
         <span id="raid-banner-text">20s</span>
       </div>
@@ -75,33 +79,67 @@
       <!-- Stacked Integrated Medieval Notifications -->
       <div id="notif-stack" class="notif-stack" role="status" aria-live="polite"></div>
 
-      <!-- Minimal Icon-Only Corner Controls (Build, Map, Keep, Zoom) -->
-      <div id="camera-controls" class="camera-controls is-hidden" aria-label="Quick controls">
-        <button type="button" class="cam-btn" id="btn-quick-build" aria-label="Build">
-          <img class="cam-icon pixel-img" data-icon="build" alt="" />
-        </button>
-        <button type="button" class="cam-btn" id="btn-quick-map" aria-label="Map">
-          <img class="cam-icon pixel-img" data-icon="map" alt="" />
-        </button>
-        <button type="button" class="cam-btn" id="btn-center-keep" aria-label="Keep">
+      <!-- Minimal Icon-Only Corner Camera Controls (Keep, Zoom In, Zoom Out) -->
+      <div id="camera-controls" class="camera-controls is-hidden" aria-label="Camera controls">
+        <button type="button" class="cam-btn" id="btn-center-keep" data-tooltip="Keep" aria-label="Keep">
           <img class="cam-icon pixel-img" data-icon="home" alt="" />
         </button>
-        <button type="button" class="cam-btn" id="btn-zoom-in" aria-label="Zoom in">+</button>
-        <button type="button" class="cam-btn" id="btn-zoom-out" aria-label="Zoom out">−</button>
+        <button type="button" class="cam-btn" id="btn-zoom-in" data-tooltip="Zoom In" aria-label="Zoom in">
+          <img class="cam-icon pixel-img" data-icon="zoomIn" alt="" />
+        </button>
+        <button type="button" class="cam-btn" id="btn-zoom-out" data-tooltip="Zoom Out" aria-label="Zoom out">
+          <img class="cam-icon pixel-img" data-icon="zoomOut" alt="" />
+        </button>
       </div>
 
-      <!-- Icon-First Command Mode Indicator (BUILDING / MOVE / ATTACK / PATROL / REPAIR) -->
+      <!-- Icon-First Primary Navigation Dock (No Permanent Text Labels) -->
+      <nav id="hud-bottom" class="hud-bottom icon-dock is-hidden" aria-label="Primary controls">
+        <button type="button" class="dock-btn icon-only" data-tab="kingdom" data-tooltip="Kingdom" aria-label="Kingdom">
+          <img class="dock-icon pixel-img" data-icon="crown" alt="" />
+          <span class="dock-badge is-hidden" id="badge-kingdom"></span>
+        </button>
+        <button type="button" class="dock-btn icon-only" data-tab="build" data-tooltip="Buildings" aria-label="Buildings">
+          <img class="dock-icon pixel-img" data-icon="house" alt="" />
+        </button>
+        <button type="button" class="dock-btn icon-only" data-tab="workers" data-tooltip="Workers" aria-label="Workers">
+          <img class="dock-icon pixel-img" data-icon="worker" alt="" />
+          <span class="dock-badge is-hidden" id="badge-workers"></span>
+        </button>
+        <button type="button" class="dock-btn icon-only" data-tab="army" data-tooltip="Army" aria-label="Army">
+          <img class="dock-icon pixel-img" data-icon="attack" alt="" />
+          <span class="dock-badge is-hidden" id="badge-army"></span>
+        </button>
+        <button type="button" class="dock-btn icon-only" id="btn-dock-market" data-tooltip="Market" aria-label="Market">
+          <img class="dock-icon pixel-img" data-icon="market" alt="" />
+        </button>
+        <button type="button" class="dock-btn icon-only" data-tab="map" data-tooltip="Map" aria-label="Map">
+          <img class="dock-icon pixel-img" data-icon="map" alt="" />
+        </button>
+        <button type="button" class="dock-btn icon-only" data-tab="settings" data-tooltip="Settings" aria-label="Settings">
+          <img class="dock-icon pixel-img" data-icon="settings" alt="" />
+        </button>
+      </nav>
+
+      <!-- Icon-First Command Mode / Placement Bar (Icon + Costs + Rotate / Confirm / Cancel) -->
       <div id="placement-bar" class="placement-bar is-hidden" role="region" aria-label="Active command mode">
         <div class="placement-info">
           <img id="placement-icon" class="placement-icon pixel-img" alt="" />
           <div class="placement-text">
-            <strong id="placement-title"></strong>
+            <strong id="placement-title" class="sr-only"></strong>
             <div id="placement-hint" class="placement-chips"></div>
           </div>
         </div>
-        <button type="button" class="ctx-close-btn is-cancel" id="btn-cancel-place" aria-label="Cancel">
-          <img class="pixel-img" data-icon="close" alt="" />
-        </button>
+        <div class="placement-actions">
+          <button type="button" class="ctx-close-btn is-rotate is-hidden" id="btn-rotate-place" data-tooltip="Rotate" aria-label="Rotate">
+            <img class="pixel-img" data-icon="rotate" alt="" />
+          </button>
+          <button type="button" class="ctx-close-btn is-confirm is-hidden" id="btn-confirm-place" data-tooltip="Confirm" aria-label="Confirm">
+            <img class="pixel-img" data-icon="check" alt="" />
+          </button>
+          <button type="button" class="ctx-close-btn is-cancel" id="btn-cancel-place" data-tooltip="Cancel" aria-label="Cancel">
+            <img class="pixel-img" data-icon="close" alt="" />
+          </button>
+        </div>
       </div>
 
       <!-- Contextual Location Action Menu (floating on desktop, bottom-docked on mobile) -->
@@ -110,11 +148,16 @@
       <!-- Context-Sensitive Selection Panel (Worker / Soldier / King / Building / Resource Node) -->
       <section id="selection-panel" class="selection-panel is-hidden" aria-label="Selected entity"></section>
 
-      <!-- Secondary Drawer (Build / Army / Workers / Kingdom / Map / Settings — opened contextually or via hotkeys) -->
+      <!-- Secondary Icon Drawer (Build / Army / Workers / Kingdom / Map / Settings) -->
       <section id="bottom-sheet" class="bottom-sheet is-hidden" aria-label="Command panel">
         <div class="sheet-header">
-          <h2 id="sheet-title" class="sheet-title">Build</h2>
-          <button type="button" class="sheet-close" id="btn-close-sheet" aria-label="Close">×</button>
+          <div class="sheet-title-wrap">
+            <img id="sheet-icon" class="sheet-head-icon pixel-img" alt="" />
+            <h2 id="sheet-title" class="sheet-title sr-only">Build</h2>
+          </div>
+          <button type="button" class="sheet-close" id="btn-close-sheet" data-tooltip="Close" aria-label="Close">
+            <img class="pixel-img" data-icon="close" alt="" />
+          </button>
         </div>
         <div id="sheet-body" class="sheet-body"></div>
       </section>
@@ -133,7 +176,9 @@
       </div>
       <div id="info-modal" class="info-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
         <section class="info-modal-card">
-          <button type="button" class="info-modal-close" data-info-close aria-label="Close information">×</button>
+          <button type="button" class="info-modal-close" data-info-close data-tooltip="Close" aria-label="Close information">
+            <img class="pixel-img" data-icon="close" alt="" />
+          </button>
           <div class="info-modal-heading">
             <img class="info-modal-icon pixel-img" alt="" />
             <h2 class="info-modal-title" id="info-modal-title"></h2>

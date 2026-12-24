@@ -95,12 +95,12 @@ export class SelectionPanel {
     const ic = this.sprites.icons;
     return `
       <div class="sel-top">
-        <div class="sel-portrait"><img class="pixel-img" src="${iconSrc}" alt="${name}" />${extraBadgeHtml || ''}</div>
+        <div class="sel-portrait" data-tooltip="${name}"><img class="pixel-img" src="${iconSrc}" alt="${name}" />${extraBadgeHtml || ''}</div>
         <div class="sel-meta">
           <div class="sel-title-row">
             <h3 class="sel-name">${name}</h3>
-            ${infoAttrs ? `<button type="button" class="item-info-button sel-info-button" ${infoAttrs} aria-label="${name}">!</button>` : ''}
-            <button type="button" class="ctx-close-btn sel-close-icon" id="sel-close" aria-label="Close">
+            ${infoAttrs ? `<button type="button" class="item-info-button sel-info-button" ${infoAttrs} data-tooltip="${name}" aria-label="${name}"><img class="pixel-img" src="${ic.info}" alt="" /></button>` : ''}
+            <button type="button" class="ctx-close-btn sel-close-icon" id="sel-close" data-tooltip="Close" aria-label="Close">
               <img class="pixel-img" src="${ic.close}" alt="" />
             </button>
           </div>
@@ -113,9 +113,8 @@ export class SelectionPanel {
   actionBtn(id, iconKey, label, cls = '', disabled = false) {
     const ic = this.sprites.icons;
     return `
-      <button type="button" class="sel-icon-btn ${cls}" id="${id}" ${disabled ? 'disabled' : ''} aria-label="${label}" title="${label}">
+      <button type="button" class="sel-icon-btn is-icon-only ${cls}" id="${id}" ${disabled ? 'disabled' : ''} data-tooltip="${label}" aria-label="${label}">
         <img class="pixel-img" src="${ic[iconKey] || ic.worker}" alt="" />
-        <span>${label}</span>
       </button>
     `;
   }
@@ -217,17 +216,17 @@ export class SelectionPanel {
           g.canAfford(WORKER_CONFIG.cost) &&
           b.trainQueue.length < 5;
         actions += `
-          <button type="button" class="sel-icon-btn is-royal" id="sel-recruit-worker" ${canRecruit ? '' : 'disabled'}>
+          <button type="button" class="sel-icon-btn is-royal" id="sel-recruit-worker" data-tooltip="Recruit Worker" aria-label="Recruit Worker" ${canRecruit ? '' : 'disabled'}>
             <img class="pixel-img" src="${ic.worker}" alt="" />
             <span class="sel-cost-mini">${renderCostChips(WORKER_CONFIG.cost, g.resources, ic)}</span>
           </button>
-          ${this.actionBtn('sel-toggle-autorepair', 'repair', g.autoRepairEnabled ? 'Auto ✓' : 'Auto', g.autoRepairEnabled ? 'is-royal' : '')}
-          ${this.actionBtn('sel-open-workers', 'pop', 'Crew')}
+          ${this.actionBtn('sel-toggle-autorepair', 'autoRepair', g.autoRepairEnabled ? 'Auto-Repair On' : 'Auto-Repair Off', g.autoRepairEnabled ? 'is-royal is-active' : '')}
+          ${this.actionBtn('sel-open-workers', 'pop', 'Workers')}
         `;
       } else if (b.type === 'house') {
         extraHtml = `
           <div class="sel-worker-strip">
-            <span class="worker-chip"><img class="pixel-img" src="${ic.pop}" alt="" /><strong>+${def.popBonus}</strong></span>
+            <span class="worker-chip" data-tooltip="Population"><img class="pixel-img" src="${ic.pop}" alt="" /><strong>+${def.popBonus}</strong></span>
           </div>
         `;
       } else if (PRODUCTION_TABLES[b.type]) {
@@ -250,14 +249,14 @@ export class SelectionPanel {
 
         extraHtml = `
           <div class="sel-worker-strip">
-            <div class="wp-slot-row">${workerDots}</div>
-            <span class="worker-chip"><img class="pixel-img" src="${resIcon}" alt="" /><strong>${rateStr}</strong></span>
-            ${status && typeof status.deposits === 'number' ? `<span class="worker-chip"><img class="pixel-img" src="${ic[depIconKey]}" alt="" /><strong>${status.deposits}</strong></span>` : ''}
+            <div class="wp-slot-row" data-tooltip="${assignedList.length}/${maxW} Workers">${workerDots}</div>
+            <span class="worker-chip" data-tooltip="Output Rate"><img class="pixel-img" src="${resIcon}" alt="" /><strong>${rateStr}</strong></span>
+            ${status && typeof status.deposits === 'number' ? `<span class="worker-chip" data-tooltip="Nearby Deposits"><img class="pixel-img" src="${ic[depIconKey]}" alt="" /><strong>${status.deposits}</strong></span>` : ''}
           </div>
-          ${warnText ? `<div class="econ-warn-bar"><img class="pixel-img" src="${ic.warn}" alt="" />${warnText}</div>` : ''}
+          ${warnText ? `<div class="econ-warn-bar" data-tooltip="${warnText}"><img class="pixel-img" src="${ic.warn}" alt="" />${warnText}</div>` : ''}
         `;
-        actions += this.actionBtn('sel-wp-assign', 'worker', '+', 'is-royal', !(assignedList.length < maxW && freeWorkers.length > 0));
-        actions += this.actionBtn('sel-wp-remove', 'blocked', '−', '', !(assignedList.length > 0));
+        actions += this.actionBtn('sel-wp-assign', 'plus', 'Assign Worker', 'is-royal', !(assignedList.length < maxW && freeWorkers.length > 0));
+        actions += this.actionBtn('sel-wp-remove', 'minus', 'Remove Worker', '', !(assignedList.length > 0));
       } else if (b.type === 'stockpile' || b.type === 'granary') {
         const cap = StorageManager.getCapacities(g.buildings);
         const keys = b.type === 'stockpile' ? ['wood', 'stone'] : ['food'];
@@ -294,22 +293,26 @@ export class SelectionPanel {
         extraHtml = `
           <div class="market-ui">
             <div class="market-mode-row">
-              <button type="button" class="trade-tab ${this.marketAction === 'buy' ? 'is-active is-buy' : ''}" data-trade-act="buy">Buy</button>
-              <button type="button" class="trade-tab ${this.marketAction === 'sell' ? 'is-active is-sell' : ''}" data-trade-act="sell">Sell</button>
-              <span class="market-gold"><img class="pixel-img" src="${ic.gold}" alt="" />${curGold}</span>
+              <button type="button" class="trade-tab is-icon ${this.marketAction === 'buy' ? 'is-active is-buy' : ''}" data-trade-act="buy" data-tooltip="Buy" aria-label="Buy">
+                <img class="pixel-img" src="${ic.buyIcon}" alt="" />
+              </button>
+              <button type="button" class="trade-tab is-icon ${this.marketAction === 'sell' ? 'is-active is-sell' : ''}" data-trade-act="sell" data-tooltip="Sell" aria-label="Sell">
+                <img class="pixel-img" src="${ic.sellIcon}" alt="" />
+              </button>
+              <span class="market-gold" data-tooltip="Gold"><img class="pixel-img" src="${ic.gold}" alt="" />${curGold}</span>
             </div>
             <div class="market-res-row">${resTabs}</div>
             <div class="market-qty-row">${qtyBtns}</div>
           </div>
         `;
         if (this.marketConfirmPending && preview.ok) {
-          actions += this.actionBtn('market-confirm-yes', 'check', `${preview.totalGold}`, 'is-royal');
-          actions += this.actionBtn('market-confirm-no', 'close', 'No');
+          actions += this.actionBtn('market-confirm-yes', 'check', `Confirm (${preview.totalGold})`, 'is-royal');
+          actions += this.actionBtn('market-confirm-no', 'close', 'Cancel');
         } else {
           actions += `
-            <button type="button" class="sel-icon-btn is-royal" id="market-execute" ${preview.ok ? '' : 'disabled'}>
-              <img class="pixel-img" src="${ic[this.marketResource]}" alt="" />
-              <span class="sel-cost-mini">${this.marketAction === 'buy' ? '−' : '+'}${preview.totalGold}<img class="pixel-img" src="${ic.gold}" alt="" /></span>
+            <button type="button" class="sel-icon-btn is-royal" id="market-execute" data-tooltip="${this.marketAction === 'buy' ? 'Buy' : 'Sell'} ${this.marketQty} ${this.marketResource}" aria-label="${this.marketAction === 'buy' ? 'Buy' : 'Sell'}" ${preview.ok ? '' : 'disabled'}>
+              <img class="pixel-img" src="${this.marketAction === 'buy' ? ic.buyIcon : ic.sellIcon}" alt="" />
+              <span class="sel-cost-mini"><img class="pixel-img" src="${ic[this.marketResource]}" alt="" />${this.marketQty} · ${preview.totalGold}<img class="pixel-img" src="${ic.gold}" alt="" /></span>
             </button>
           `;
         }
@@ -336,11 +339,11 @@ export class SelectionPanel {
         actions += recruits
           .map((r) => `
             <div class="recruit-wrap">
-              <button type="button" class="sel-icon-btn is-recruit ${r.enabled ? 'is-royal' : ''}" id="${r.id}" ${r.enabled ? '' : 'disabled'}>
+              <button type="button" class="sel-icon-btn is-recruit ${r.enabled ? 'is-royal' : ''}" id="${r.id}" data-tooltip="${UNIT_DEFS[r.type].name}" aria-label="${UNIT_DEFS[r.type].name}" ${r.enabled ? '' : 'disabled'}>
                 <img class="pixel-img" src="${ic[r.type] || ic.swordsman}" alt="${UNIT_DEFS[r.type].name}" />
                 <span class="sel-cost-mini">${renderCostChips(UNIT_DEFS[r.type].cost, g.resources, ic)}</span>
               </button>
-              <button type="button" class="item-info-button recruit-info" data-info-kind="unit" data-info-id="${r.type}" aria-label="${UNIT_DEFS[r.type].name}">!</button>
+              <button type="button" class="item-info-button recruit-info" data-info-kind="unit" data-info-id="${r.type}" data-tooltip="${UNIT_DEFS[r.type].name}" aria-label="${UNIT_DEFS[r.type].name}"><img class="pixel-img" src="${ic.info}" alt="" /></button>
             </div>
           `)
           .join('');
@@ -365,12 +368,12 @@ export class SelectionPanel {
         const repActive = countWorkersOnBuilding(g.workers, b.id, true);
         const alreadyRepairing = b.repairRequested || (g.autoRepairEnabled && repAssigned > 0);
         if (alreadyRepairing) {
-          actions += `<button type="button" class="sel-icon-btn is-active" id="sel-repair" disabled><img class="pixel-img" src="${ic.repair}" alt="" /><span id="sel-repair-status">${repActive > 0 ? repActive : repAssigned}</span></button>`;
+          actions += `<button type="button" class="sel-icon-btn is-icon-only is-active" id="sel-repair" data-tooltip="Repairing" aria-label="Repairing" disabled><img class="pixel-img" src="${ic.repair}" alt="" /><span class="sel-badge-num" id="sel-repair-status">${repActive > 0 ? repActive : repAssigned}</span></button>`;
         } else {
           const repCost = computeRepairCost(b);
           const canRep = g.canAfford(repCost);
           actions += `
-            <button type="button" class="sel-icon-btn ${canRep ? 'is-royal' : ''}" id="sel-repair" ${canRep ? '' : 'disabled'}>
+            <button type="button" class="sel-icon-btn ${canRep ? 'is-royal' : ''}" id="sel-repair" data-tooltip="Repair" aria-label="Repair" ${canRep ? '' : 'disabled'}>
               <img class="pixel-img" src="${ic.repair}" alt="" />
               <span class="sel-cost-mini">${renderCostChips(repCost, g.resources, ic)}</span>
             </button>
@@ -380,7 +383,7 @@ export class SelectionPanel {
 
       // Demolish button (never on Keep)
       if (b.type !== 'keep') {
-        actions += this.actionBtn('sel-demolish', 'demolish', 'Remove', 'is-danger');
+        actions += this.actionBtn('sel-demolish', 'demolish', 'Demolish', 'is-danger');
       }
     }
 
@@ -474,15 +477,15 @@ export class SelectionPanel {
 
     const chipsHtml = `
       <div class="sel-worker-strip" style="margin-top:4px">
-        <span class="worker-chip"><img class="pixel-img" src="${ic[taskIconKey] || ic.worker}" alt="" />${info.status}</span>
-        ${wp ? `<span class="worker-chip"><img class="pixel-img" src="${ic[wp.type] || ic.keep}" alt="" /></span>` : ''}
-        ${carryAmount > 0 && carryRes ? `<span class="worker-chip"><img class="pixel-img" src="${ic.box}" alt="" /><img class="pixel-img" src="${ic[carryRes] || ic.wood}" alt="" /><strong>${carryAmount}</strong></span>` : ''}
+        <span class="worker-chip" data-tooltip="${info.status} · ${info.task}"><img class="pixel-img" src="${ic[taskIconKey] || ic.worker}" alt="" /></span>
+        ${wp ? `<span class="worker-chip" data-tooltip="${wp.name}"><img class="pixel-img" src="${ic[wp.type] || ic.keep}" alt="" /></span>` : ''}
+        ${carryAmount > 0 && carryRes ? `<span class="worker-chip" data-tooltip="Carrying ${carryAmount}"><img class="pixel-img" src="${ic.box}" alt="" /><img class="pixel-img" src="${ic[carryRes] || ic.wood}" alt="" /><strong>${carryAmount}</strong></span>` : ''}
       </div>
     `;
 
     let actions = '';
     actions += this.actionBtn('w-move', 'move', 'Move', 'is-royal');
-    actions += this.actionBtn('w-assign', 'worker', 'Job');
+    actions += this.actionBtn('w-assign', 'axe', 'Gather / Job');
     if (hasBuildSite) actions += this.actionBtn('w-build', 'hammer', 'Build');
     if (hasDamaged) actions += this.actionBtn('w-repair', 'repair', 'Repair');
     actions += this.actionBtn('w-cancel', 'stop', 'Stop', '', !info.busy);
@@ -525,15 +528,15 @@ export class SelectionPanel {
       badgeHtml = `<img class="sel-portrait-badge pixel-img" src="${ic.crown}" alt="" />`;
       extraHtml = `
         <div class="sel-worker-strip">
-          <span class="worker-chip"><img class="pixel-img" src="${ic.crown}" alt="" /><strong>King</strong></span>
-          <span class="worker-chip"><img class="pixel-img" src="${ic.royal_guard || ic.shield}" alt="" /><strong>${escortCount}</strong></span>
+          <span class="worker-chip" data-tooltip="Royal Guard Escort"><img class="pixel-img" src="${ic.royal_guard || ic.shield}" alt="" /><strong>${escortCount}</strong></span>
         </div>
       `;
     } else if (isSingleGuard) {
+      const guardStatus = getSoldierStatus(first);
       badgeHtml = `<img class="sel-portrait-badge pixel-img" src="${ic.crown}" alt="" />`;
       extraHtml = `
         <div class="sel-worker-strip">
-          <span class="worker-chip"><img class="pixel-img" src="${ic.shield}" alt="" /><strong>${getSoldierStatus(first)}</strong></span>
+          <span class="worker-chip" data-tooltip="${guardStatus}"><img class="pixel-img" src="${ic.shield}" alt="" /></span>
         </div>
       `;
     } else if (selectedUnits.length > 1) {
@@ -541,7 +544,7 @@ export class SelectionPanel {
       const pills = types
         .map((t) => {
           const n = selectedUnits.filter((u) => u.type === t).length;
-          return n > 0 ? `<span class="worker-chip"><img class="pixel-img" src="${ic[t] || ic.swordsman}" alt="" /><strong>${n}</strong></span>` : '';
+          return n > 0 ? `<span class="worker-chip" data-tooltip="${UNIT_DEFS[t]?.name || t}"><img class="pixel-img" src="${ic[t] || ic.swordsman}" alt="" /><strong>${n}</strong></span>` : '';
         })
         .filter(Boolean)
         .join('');
@@ -560,7 +563,7 @@ export class SelectionPanel {
       actions += this.actionBtn('sel-cmd-move', 'move', 'Move', 'is-royal');
       actions += this.actionBtn('sel-cmd-defend', 'shield', 'Defend');
       actions += this.actionBtn('sel-cmd-hold', 'hold', 'Hold');
-      actions += this.actionBtn('sel-guard', 'returnHome', 'Return');
+      actions += this.actionBtn('sel-guard', 'protect', 'Protect Keep');
     } else {
       actions += this.actionBtn('sel-cmd-move', 'move', 'Move');
       actions += this.actionBtn('sel-cmd-attack', 'attack', 'Attack', 'is-royal');

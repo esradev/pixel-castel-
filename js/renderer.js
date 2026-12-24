@@ -1147,13 +1147,20 @@ export class Renderer {
       ctx.strokeRect(gx + 1, gy + 1, gw - 2, gh - 2);
 
       ctx.globalAlpha = 0.78;
+      const variant = game.placingVariant || 0;
+      const modGhost =
+        game.placingType !== 'wall' &&
+        this.sprites.buildingAssembler &&
+        typeof this.sprites.buildingAssembler.getSprite === 'function'
+          ? this.sprites.buildingAssembler.getSprite(game.placingType, { variant, stage: 5, damageTier: 0 })
+          : null;
       if (game.placingType === 'wall') ctx.drawImage(this.sprites.walls[10], gx, gy - 8, 32, 40);
-      else if (game.placingType === 'farm') ctx.drawImage(this.sprites.buildings.farmRipe, gx, gy, 64, 64);
-      else if (game.placingType === 'watchtower') ctx.drawImage(this.sprites.buildings.watchtower, gx - 2, gy - 30, 36, 64);
-      else if (game.placingType === 'barracks') ctx.drawImage(this.sprites.buildings.barracks, gx - 2, gy - 14, 68, 78);
-      else if (game.placingType === 'house') ctx.drawImage(this.sprites.buildings.house, gx - 2, gy - 14, 36, 46);
-      else if (game.placingType === 'stockpile') ctx.drawImage(this.sprites.buildings.stockpile, gx, gy, 64, 64);
-      else if (this.sprites.buildings[game.placingType]) ctx.drawImage(this.sprites.buildings[game.placingType], gx - 2, gy - 14, 68, 78);
+      else if (game.placingType === 'farm') ctx.drawImage(modGhost || this.sprites.buildings.farmRipe, gx, gy, 64, 64);
+      else if (game.placingType === 'watchtower') ctx.drawImage(modGhost || this.sprites.buildings.watchtower, gx - 2, gy - 30, 36, 64);
+      else if (game.placingType === 'barracks') ctx.drawImage(modGhost || this.sprites.buildings.barracks, gx - 2, gy - 14, 68, 78);
+      else if (game.placingType === 'house') ctx.drawImage(modGhost || this.sprites.buildings.house, gx - 2, gy - 14, 36, 46);
+      else if (game.placingType === 'stockpile') ctx.drawImage(modGhost || this.sprites.buildings.stockpile, gx, gy, 64, 64);
+      else if (modGhost || this.sprites.buildings[game.placingType]) ctx.drawImage(modGhost || this.sprites.buildings[game.placingType], gx - 2, gy - 14, 68, 78);
       ctx.globalAlpha = 1;
 
       if (check.potential || !check.ok) {

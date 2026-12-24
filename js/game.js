@@ -104,6 +104,7 @@ export class CrownholdGame {
     this.selectedWorkerId = null;
     this.selectedDeposit = null;
     this.placingType = null;
+    this.placingVariant = 0;
     this.hoverTile = null;
     this.selectBox = null;
 
@@ -761,6 +762,7 @@ export class CrownholdGame {
     this.ui.closeContextMenu();
     this.clearSelection();
     this.placingType = type;
+    this.placingVariant = 0;
     this.hoverTile = {
       tx: Number.isInteger(targetTx) ? targetTx : Math.floor(this.camera.x / TILE_SIZE),
       ty: Number.isInteger(targetTy) ? targetTy : Math.floor(this.camera.y / TILE_SIZE),
@@ -768,6 +770,36 @@ export class CrownholdGame {
     this.setCommandMode(COMMAND_MODES.BUILDING);
     sound.playSelect();
     return true;
+  }
+
+  rotatePlacementVariant() {
+    if (!this.placingType) return;
+    this.placingVariant = ((this.placingVariant || 0) + 1) % 3;
+    sound.playSelect();
+  }
+
+  confirmPlacement() {
+    if (this.commandMode !== COMMAND_MODES.BUILDING || !this.placingType || !this.hoverTile) return;
+    const wx = (this.hoverTile.tx + 0.5) * TILE_SIZE;
+    const wy = (this.hoverTile.ty + 0.5) * TILE_SIZE;
+    this.handleTap(wx, wy);
+  }
+
+  openMarketOrBuild() {
+    const market = this.buildings.find((b) => b.type === 'market' && b.built && b.hp > 0);
+    if (market) {
+      this.ui.closeSheet();
+      this.selectedBuildingId = market.id;
+      this.selectedWorkerId = null;
+      this.selectedDeposit = null;
+      this.camera.x = (market.tx + market.width * 0.5) * TILE_SIZE;
+      this.camera.y = (market.ty + market.height * 0.5) * TILE_SIZE;
+      this.clampCamera();
+      sound.playSelect();
+      this.ui.renderSelectionPanel();
+    } else {
+      this.enterPlacementMode('market');
+    }
   }
 
   cancelPlacementOnly() {
@@ -985,6 +1017,9 @@ export class CrownholdGame {
       }
       this.spendResources(def.cost);
       const b = createBuilding(this.placingType, tx, ty, false);
+      if (Number.isInteger(this.placingVariant)) {
+        b.variant = this.placingVariant;
+      }
       this.buildings.push(b);
       NavigationSystem.invalidate(this.world);
       const center = getBuildingCenter(b);
