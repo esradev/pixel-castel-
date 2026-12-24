@@ -1,9 +1,10 @@
 // Crownhold — Soldiers, Combat AI & Wave Spawner
 
-import { MAP_COLS, MAP_ROWS, TILE_SIZE, UNIT_DEFS, WORLD_HEIGHT, WORLD_WIDTH, computeMitigatedDamage } from './config.js';
+import { TILE_SIZE, UNIT_DEFS, WORLD_HEIGHT, WORLD_WIDTH, computeMitigatedDamage } from './config.js';
 import { getBuildingCenter } from './buildings.js';
 import { spawnArrow, spawnCorpse, spawnDust, spawnParticles, spawnPopup } from './entities.js';
 import { sound } from './audio.js';
+import { canOccupyPosition, findGridPath } from './pathfinding.js';
 
 let nextUnitId = 1;
 
@@ -28,6 +29,15 @@ export function createUnit(type, x, y, diffDef = null) {
     variant: idNum % (isArcher ? 2 : 3),
     x,
     y,
+    collisionRadius: type === 'king' || type === 'royal_guard' ? 7 : 6,
+    path: [],
+    pathGoalX: null,
+    pathGoalY: null,
+    pathRequestedX: null,
+    pathRequestedY: null,
+    pathRepathTimer: 0,
+    pathFailed: false,
+    pathFailureNotified: false,
     hp: maxHp,
     maxHp,
     damage,
@@ -59,7 +69,79 @@ export function createUnit(type, x, y, diffDef = null) {
   };
 }
 
-export function assignFormationMove(units, destX, destY) {
+function routeUnitTo(unit, x, y, world, buildings) {
+  const path = findGridPath(world, buildings, unit.x, unit.y, x, y);
+  if (!path) {
+    unit.path = [];
+    unit.pathFailed = true;
+    unit.pathRepathTimer = 0.8;
+    unit.pathGoalX = x;
+    unit.pathGoalY = y;
+    unit.pathRequestedX = x;
+    unit.pathRequestedY = y;
+    return false;
+  }
+  unit.path = path;
+  const exactGoalIsClear = canOccupyPosition(world, buildings, x, y, unit.collisionRadius);
+  if (path.length && exactGoalIsClear) {
+    path[path.length - 1] = { x, y };
+  }
+  const routeEnd = path.length ? path[path.length - 1] : { x: unit.x, y: unit.y };
+  unit.pathGoalX = exactGoalIsClear ? x : routeEnd.x;
+  unit.pathGoalY = exactGoalIsClear ? y : routeEnd.y;
+  unit.pathRequestedX = x;
+  unit.pathRequestedY = y;
+  unit.pathRepathTimer = 0.65;
+  unit.pathFailed = false;
+  unit.pathFailureNotified = false;
+  return true;
+}
+
+function steerAlongRoute(unit, goalX, goalY, world, buildings, speed, dt, dynamicGoal = false) {
+  const goalTileX = Math.floor(goalX / TILE_SIZE);
+  const goalTileY = Math.floor(goalY / TILE_SIZE);
+  const routeChanged =
+    unit.pathRequestedX === null ||
+    Math.floor(unit.pathRequestedX / TILE_SIZE) !== goalTileX ||
+    Math.floor(unit.pathRequestedY / TILE_SIZE) !== goalTileY;
+  unit.pathRepathTimer = Math.max(0, unit.pathRepathTimer - dt);
+  const next = unit.path && unit.path[0];
+  const blockedNext = next && !canOccupyPosition(world, buildings, next.x, next.y, unit.collisionRadius);
+  if (routeChanged || (dynamicGoal && unit.pathRepathTimer === 0) || (unit.pathFailed && unit.pathRepathTimer === 0) || blockedNext) {
+    routeUnitTo(unit, goalX, goalY, world, buildings);
+  }
+  if (unit.pathFailed) return { x: 0, y: 0 };
+
+  while (unit.path.length && Math.hypot(unit.path[0].x - unit.x, unit.path[0].y - unit.y) <= 5) {
+    unit.path.shift();
+  }
+  const waypoint = unit.path[0];
+  if (!waypoint) {
+    const goalIsClear = canOccupyPosition(world, buildings, goalX, goalY, unit.collisionRadius);
+    const resolvedX = goalIsClear ? goalX : unit.pathGoalX;
+    const resolvedY = goalIsClear ? goalY : unit.pathGoalY;
+    if (resolvedX === null || resolvedY === null) return { x: 0, y: 0 };
+    const dx = resolvedX - unit.x;
+    const dy = resolvedY - unit.y;
+    const distance = Math.hypot(dx, dy) || 1;
+    return { x: (dx / distance) * speed, y: (dy / distance) * speed };
+  }
+  const dx = waypoint.x - unit.x;
+  const dy = waypoint.y - unit.y;
+  const distance = Math.hypot(dx, dy) || 1;
+  return { x: (dx / distance) * speed, y: (dy / distance) * speed };
+}
+
+function canOccupyUnitPosition(units, unit, x, y, world, buildings) {
+  if (!canOccupyPosition(world, buildings, x, y, unit.collisionRadius)) return false;
+  return units.every((other) => {
+    if (other.id === unit.id || other.hp <= 0) return true;
+    const minDistance = unit.collisionRadius + (other.collisionRadius || 6);
+    return Math.hypot(other.x - x, other.y - y) >= minDistance;
+  });
+}
+
+export function assignFormationMove(units, destX, destY, world = null, buildings = []) {
   const count = units.length;
   if (count === 0) return;
   const cols = Math.ceil(Math.sqrt(count));
@@ -72,6 +154,20 @@ export function assignFormationMove(units, destX, destY) {
     const oy = (row - (Math.ceil(count / cols) - 1) / 2) * spacing;
     u.targetX = Math.max(16, Math.min(WORLD_WIDTH - 16, destX + ox));
     u.targetY = Math.max(16, Math.min(WORLD_HEIGHT - 16, destY + oy));
+    u.path = [];
+    u.pathGoalX = null;
+    u.pathGoalY = null;
+    u.pathRequestedX = null;
+    u.pathRequestedY = null;
+    u.pathFailed = false;
+    u.pathFailureNotified = false;
+    if (world) {
+      routeUnitTo(u, u.targetX, u.targetY, world, buildings);
+      if (!canOccupyPosition(world, buildings, u.targetX, u.targetY, u.collisionRadius)) {
+        u.targetX = u.pathGoalX;
+        u.targetY = u.pathGoalY;
+      }
+    }
     u.homeX = u.targetX;
     u.homeY = u.targetY;
     u.targetUnitId = null;
@@ -161,6 +257,9 @@ export function updateUnits(game, dt) {
     let moveX = 0;
     let moveY = 0;
     let moving = false;
+    let movementGoalX = null;
+    let movementGoalY = null;
+    let dynamicMovementGoal = false;
 
     // Gentle living patrol on Title screen
     if (game.isTitleMode) {
@@ -179,6 +278,8 @@ export function updateUnits(game, dt) {
         if (dist > 3) {
           moveX = (dx / dist) * (u.speed * 0.45);
           moveY = (dy / dist) * (u.speed * 0.45);
+          movementGoalX = u.targetX;
+          movementGoalY = u.targetY;
           moving = true;
         } else {
           u.targetX = null;
@@ -236,6 +337,9 @@ export function updateUnits(game, dt) {
             isEscortingKing = true;
             moveX = ((formX - u.x) / distToSlot) * Math.min(u.speed, kingUnit.speed * 1.15);
             moveY = ((formY - u.y) / distToSlot) * Math.min(u.speed, kingUnit.speed * 1.15);
+            movementGoalX = formX;
+            movementGoalY = formY;
+            dynamicMovementGoal = true;
             moving = true;
           }
         }
@@ -303,6 +407,10 @@ export function updateUnits(game, dt) {
             }
           }
         } else {
+          const approach = Math.min(u.attackRange * 0.68, Math.max(12, dist - (targetUnit.collisionRadius || 6) - 2));
+          movementGoalX = targetUnit.x - (dx / dist) * approach;
+          movementGoalY = targetUnit.y - (dy / dist) * approach;
+          dynamicMovementGoal = true;
           moveX = (dx / dist) * u.speed;
           moveY = (dy / dist) * u.speed;
           moving = true;
@@ -331,6 +439,9 @@ export function updateUnits(game, dt) {
           }
         } else {
           const d = Math.hypot(dx, dy) || 1;
+          const edgeOffset = Math.max(halfW, halfH) * 0.85 + Math.max(8, u.attackRange * 0.7);
+          movementGoalX = bc.x - (dx / d) * edgeOffset;
+          movementGoalY = bc.y - (dy / d) * edgeOffset;
           moveX = (dx / d) * u.speed;
           moveY = (dy / d) * u.speed;
           moving = true;
@@ -342,11 +453,44 @@ export function updateUnits(game, dt) {
         if (dist > 4) {
           moveX = (dx / dist) * u.speed;
           moveY = (dy / dist) * u.speed;
+          movementGoalX = u.targetX;
+          movementGoalY = u.targetY;
           moving = true;
         } else {
           u.targetX = null;
           u.targetY = null;
         }
+      }
+    }
+
+    if (moving && movementGoalX !== null && movementGoalY !== null) {
+      const speed = Math.hypot(moveX, moveY);
+      const direction = steerAlongRoute(
+        u,
+        movementGoalX,
+        movementGoalY,
+        world,
+        buildings,
+        speed,
+        dt,
+        dynamicMovementGoal
+      );
+      moveX = direction.x;
+      moveY = direction.y;
+      if (u.pathFailed) {
+        if (!u.pathFailureNotified) {
+          const now = game.time || 0;
+          if (!game.movementWarningUntil || now >= game.movementWarningUntil) {
+            game.notify('No reachable route to that destination.', 'warn', 2400);
+            game.movementWarningUntil = now + 3;
+          }
+          u.pathFailureNotified = true;
+        }
+        u.targetX = null;
+        u.targetY = null;
+        u.targetUnitId = null;
+        u.targetBuildingId = null;
+        moving = false;
       }
     }
 
@@ -369,20 +513,13 @@ export function updateUnits(game, dt) {
     const nextX = u.x + (moveX + sepX) * dt;
     const nextY = u.y + (moveY + sepY) * dt;
 
-    // Basic terrain boundary & water/building avoidance
-    const ntx = Math.floor(nextX / TILE_SIZE);
-    const nty = Math.floor(nextY / TILE_SIZE);
-    if (ntx >= 0 && nty >= 0 && ntx < MAP_COLS && nty < MAP_ROWS && !world.isTileBlockedForWalk(ntx, nty, buildings)) {
+    // Collision circles keep movement clear of terrain and structure footprints.
+    if (canOccupyUnitPosition(units, u, nextX, nextY, world, buildings)) {
       u.x = nextX;
       u.y = nextY;
     } else {
-      // Try sliding along X or Y axis
-      const txOnly = Math.floor(nextX / TILE_SIZE);
-      const tyCur = Math.floor(u.y / TILE_SIZE);
-      const txCur = Math.floor(u.x / TILE_SIZE);
-      const tyOnly = Math.floor(nextY / TILE_SIZE);
-      if (!world.isTileBlockedForWalk(txOnly, tyCur, buildings)) u.x = nextX;
-      else if (!world.isTileBlockedForWalk(txCur, tyOnly, buildings)) u.y = nextY;
+      if (canOccupyUnitPosition(units, u, nextX, u.y, world, buildings)) u.x = nextX;
+      if (canOccupyUnitPosition(units, u, u.x, nextY, world, buildings)) u.y = nextY;
     }
 
     // Clamp to map bounds

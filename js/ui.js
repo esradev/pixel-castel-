@@ -14,6 +14,7 @@ import {
   SettingsPanel,
 } from './ui/Overlays.js';
 import { WelcomeScreen } from './ui/WelcomeScreen.js';
+import { getInfoDetails, InfoModal } from './ui/InfoModal.js';
 
 export class UIController {
   constructor(game, sprites) {
@@ -38,6 +39,7 @@ export class UIController {
       sheetTitle: document.getElementById('sheet-title'),
       sheetBody: document.getElementById('sheet-body'),
       stateModal: document.getElementById('state-modal'),
+      infoModal: document.getElementById('info-modal'),
       modalTitle: document.getElementById('modal-title'),
       modalMessage: document.getElementById('modal-message'),
       modalStats: document.getElementById('modal-stats'),
@@ -107,6 +109,7 @@ export class UIController {
       this.settingsPanel
     );
     this.welcomeScreen = new WelcomeScreen(game, sprites, this.el.titleOverlay, this.settingsPanel);
+    this.infoModal = new InfoModal(this.el.infoModal, sprites);
 
     this.hydrateStaticIcons();
     this.bindEvents();
@@ -134,6 +137,14 @@ export class UIController {
   }
 
   bindEvents() {
+    document.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-info-kind][data-info-id]');
+      if (!button) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const info = getInfoDetails(button.dataset.infoKind, button.dataset.infoId);
+      if (info) this.infoModal.show(info);
+    }, true);
     this.el.btnSpeed.addEventListener('click', () => this.game.cycleGameSpeed());
     this.el.btnMute.addEventListener('click', () => this.game.toggleMute());
     this.el.btnPause.addEventListener('click', () => this.game.togglePause());

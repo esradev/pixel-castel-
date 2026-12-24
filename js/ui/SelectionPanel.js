@@ -275,15 +275,19 @@ export class SelectionPanel {
           <button type="button" class="wood-btn royal small" id="sel-train-sword" ${canSword ? '' : 'disabled'}>
             <img class="btn-icon pixel-img" src="${this.sprites.icons.swordsman}" alt="" />Swordsman (${UNIT_DEFS.swordsman.cost.food}F ${UNIT_DEFS.swordsman.cost.gold}G)
           </button>
+          <button type="button" class="item-info-button" data-info-kind="unit" data-info-id="swordsman" aria-label="About swordsmen">!</button>
           <button type="button" class="wood-btn royal small" id="sel-train-archer" ${canArcher ? '' : 'disabled'}>
             <img class="btn-icon pixel-img" src="${this.sprites.icons.archer}" alt="" />Archer (${UNIT_DEFS.archer.cost.food}F ${UNIT_DEFS.archer.cost.gold}G)
           </button>
+          <button type="button" class="item-info-button" data-info-kind="unit" data-info-id="archer" aria-label="About archers">!</button>
           <button type="button" class="wood-btn small" id="sel-train-elite" ${canElite ? '' : 'disabled'}>
             <img class="btn-icon pixel-img" src="${this.sprites.icons.elite_swordsman || this.sprites.icons.swordsman}" alt="" />Elite (${UNIT_DEFS.elite_swordsman.cost.food}F ${UNIT_DEFS.elite_swordsman.cost.gold}G)
           </button>
+          <button type="button" class="item-info-button" data-info-kind="unit" data-info-id="elite_swordsman" aria-label="About elite swordsmen">!</button>
           <button type="button" class="wood-btn small" id="sel-train-guard" ${canGuard ? '' : 'disabled'}>
             <img class="btn-icon pixel-img" src="${this.sprites.icons.royal_guard || this.sprites.icons.swordsman}" alt="" />Guard (${UNIT_DEFS.royal_guard.cost.food}F ${UNIT_DEFS.royal_guard.cost.gold}G)
           </button>
+          <button type="button" class="item-info-button" data-info-kind="unit" data-info-id="royal_guard" aria-label="About Royal Guards">!</button>
         `;
       } else if (b.type === 'watchtower') {
         extraHtml = `
@@ -335,6 +339,7 @@ export class SelectionPanel {
         <div class="sel-meta">
           <div class="sel-title-row">
             <h3 class="sel-name">${b.name}</h3>
+            <button type="button" class="item-info-button sel-info-button" data-info-kind="building" data-info-id="${b.type}" aria-label="More about ${b.name}">!</button>
             <span class="sel-sub">${b.built ? `Lv. ${b.level}` : 'Construction Site'}</span>
           </div>
           <div class="hp-bar-wrap">
@@ -427,7 +432,8 @@ export class SelectionPanel {
         <div class="sel-portrait"><img class="pixel-img" src="${this.sprites.icons.worker}" alt="${w.name}" /></div>
         <div class="sel-meta">
           <div class="sel-title-row">
-            <h3 class="sel-name">${w.name} <span class="sel-id">(${w.id})</span></h3>
+            <h3 class="sel-name">${w.name}</h3>
+            <button type="button" class="item-info-button sel-info-button" data-info-kind="worker" data-info-id="worker" aria-label="More about workers">!</button>
             <span class="sel-sub">${info.status}</span>
           </div>
           <div class="sel-worker-strip" style="margin-top:4px">
@@ -507,6 +513,7 @@ export class SelectionPanel {
         <div class="sel-meta">
           <div class="sel-title-row">
             <h3 class="sel-name">${label}${isSingleKing ? ' · Sovereign' : isSingleGuard ? ' · Elite' : ''}</h3>
+            <button type="button" class="item-info-button sel-info-button" data-info-kind="unit" data-info-id="${first.type}" aria-label="More about ${first.name}">!</button>
             <span class="sel-sub">${statusText}</span>
           </div>
           <div class="hp-bar-wrap">

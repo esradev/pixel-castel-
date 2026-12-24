@@ -35,20 +35,23 @@ export class BuildingMenu {
           .filter(Boolean)
           .join(' · ');
         return `
-          <button type="button" class="build-card ${canAfford ? '' : 'is-unaffordable'}" data-build="${id}" title="${def.name} (${footprint})">
-            <div class="build-card-top">
+          <article class="build-card ${canAfford ? '' : 'is-unaffordable'}">
+            <button type="button" class="build-card-action" data-build="${id}" title="${def.name} (${footprint})">
+              <div class="build-card-top">
               <div class="build-card-art">
                 <img class="pixel-img" src="${this.sprites.icons[id]}" alt="${def.name}" />
               </div>
               <div class="build-card-status ${canAfford ? 'is-ready' : 'is-short'}">
                 ${canAfford ? 'Ready' : 'Low'}
               </div>
-            </div>
-            <div class="build-card-name">${def.name} <span class="build-footprint">${footprint}</span></div>
-            <div class="build-card-desc">${def.description}</div>
-            ${metaLine ? `<div class="build-card-req">${metaLine}</div>` : ''}
-            <div class="cost-row">${renderCostChips(def.cost, g.resources, this.sprites.icons)}</div>
-          </button>
+              </div>
+              <div class="build-card-name">${def.name} <span class="build-footprint">${footprint}</span></div>
+              <div class="build-card-desc">${def.description}</div>
+              ${metaLine ? `<div class="build-card-req">${metaLine}</div>` : ''}
+              <div class="cost-row">${renderCostChips(def.cost, g.resources, this.sprites.icons)}</div>
+            </button>
+            <button type="button" class="item-info-button" data-info-kind="building" data-info-id="${id}" aria-label="More about ${def.name}" title="More information">!</button>
+          </article>
         `;
       })
       .join('');
