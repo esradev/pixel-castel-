@@ -17,6 +17,7 @@ import {
 import { WelcomeScreen } from './ui/WelcomeScreen.js';
 import { getInfoDetails, InfoModal } from './ui/InfoModal.js';
 import { TooltipController } from './ui/Tooltip.js';
+import { applyDocumentDirection, applyStaticTranslations, t } from './i18n.js';
 
 export class UIController {
   constructor(game, sprites) {
@@ -100,6 +101,8 @@ export class UIController {
     this.infoModal = new InfoModal(this.el.infoModal, sprites);
     this.tooltips = new TooltipController();
 
+    applyDocumentDirection();
+    applyStaticTranslations();
     this.hydrateStaticIcons();
     this.bindEvents();
   }
@@ -117,15 +120,36 @@ export class UIController {
       this.el.btnPause.innerHTML = `<img class="pixel-img" src="${
         this.game.state === 'PAUSED' ? this.sprites.icons.play : this.sprites.icons.pause
       }" alt="" />`;
-      this.el.btnPause.setAttribute('data-tooltip', this.game.state === 'PAUSED' ? 'Resume' : 'Pause');
+      const lbl = this.game.state === 'PAUSED' ? t('resume') : t('pause');
+      this.el.btnPause.setAttribute('data-tooltip', lbl);
+      this.el.btnPause.setAttribute('aria-label', lbl);
     }
     if (this.el.btnSpeed) {
       const spd = this.game.gameSpeed;
       const key = spd >= 2 ? 'speed3' : spd > 1 ? 'speed2' : 'speed1';
       this.el.btnSpeed.innerHTML = `<img class="pixel-img" src="${this.sprites.icons[key]}" alt="" />`;
-      this.el.btnSpeed.setAttribute('data-tooltip', `${spd}x`);
+      this.el.btnSpeed.setAttribute('data-tooltip', `${t('speed')} ${spd}x`);
+      this.el.btnSpeed.setAttribute('aria-label', `${t('speed')} ${spd}x`);
       this.el.btnSpeed.classList.toggle('is-fast', spd > 1);
     }
+  }
+
+  applyLanguage() {
+    applyDocumentDirection();
+    applyStaticTranslations();
+    if (this.tooltips) this.tooltips.hide();
+    if (this.welcomeScreen && this.welcomeScreen.isVisible) {
+      this.welcomeScreen.render();
+    }
+    if (this.el.stateModal && !this.el.stateModal.classList.contains('is-hidden')) {
+      if (this.pauseMenu.subView === 'settings') this.pauseMenu.renderPauseSettings();
+      else if (this.pauseMenu.subView === 'help') this.pauseMenu.renderPauseHelp();
+      else this.pauseMenu.show(this.game.state === 'VICTORY' || this.game.state === 'GAME_OVER' ? this.game.state : 'PAUSED');
+    }
+    if (this.el.infoModal && !this.el.infoModal.classList.contains('is-hidden')) {
+      this.infoModal.hide();
+    }
+    this.syncAll();
   }
 
   bindEvents() {
@@ -283,27 +307,27 @@ export class UIController {
 
     switch (this.activeSheet) {
       case 'build':
-        this.el.sheetTitle.textContent = 'Build';
+        this.el.sheetTitle.textContent = t('build');
         this.buildingMenu.render(this.el.sheetBody, rerender);
         break;
       case 'army':
-        this.el.sheetTitle.textContent = 'Army';
+        this.el.sheetTitle.textContent = t('army');
         this.managementPanels.renderArmy(this.el.sheetBody, close, rerender);
         break;
       case 'workers':
-        this.el.sheetTitle.textContent = 'Workers';
+        this.el.sheetTitle.textContent = t('workers');
         this.managementPanels.renderWorkers(this.el.sheetBody, close, rerender);
         break;
       case 'kingdom':
-        this.el.sheetTitle.textContent = 'Economy';
+        this.el.sheetTitle.textContent = t('economy');
         this.managementPanels.renderKingdom(this.el.sheetBody, close, rerender);
         break;
       case 'map':
-        this.el.sheetTitle.textContent = 'Map';
+        this.el.sheetTitle.textContent = t('map');
         this.managementPanels.renderMap(this.el.sheetBody, close);
         break;
       case 'settings':
-        this.el.sheetTitle.textContent = 'Settings';
+        this.el.sheetTitle.textContent = t('settings');
         this.settingsPanel.render(this.el.sheetBody, rerender);
         break;
     }
@@ -352,10 +376,10 @@ export class UIController {
       this.el.raidBannerText.textContent = `${enemiesAlive}`;
     } else if (g.waveTimer > 0) {
       this.el.raidBanner.classList.remove('is-active');
-      this.el.raidBannerText.textContent = `${Math.ceil(g.waveTimer)}s`;
+      this.el.raidBannerText.textContent = `${Math.ceil(g.waveTimer)}${t('secShort')}`;
     } else {
       this.el.raidBanner.classList.remove('is-active');
-      this.el.raidBannerText.textContent = `W${g.waveNumber}`;
+      this.el.raidBannerText.textContent = `${t('wavePrefix')}${g.waveNumber}`;
     }
   }
 

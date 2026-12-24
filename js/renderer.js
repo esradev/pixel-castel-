@@ -20,6 +20,7 @@ import { getBuildingCenter, getConstructionStage, getWallMask } from './building
 import { WORKER_STATE } from './sim/simulation.js';
 import { renderDebugOverlay } from './sim/debug.js';
 import { PRODUCTION_TABLES } from './economy.js';
+import { isRTL, t, translateDynamicText } from './i18n.js';
 import { RAMPS } from './pixelArt.js';
 import { getBuildingVariant, getDamageTier } from './art/buildingDefs.js';
 
@@ -1165,10 +1166,11 @@ export class Renderer {
 
       if (check.potential || !check.ok) {
         const label = check.ok
-          ? `${check.potential} deposits (${check.count})`
-          : check.reason;
-        ctx.font = 'bold 8px "Trebuchet MS", sans-serif';
+          ? t('depositsPreview', { potential: translateDynamicText(check.potential), count: check.count })
+          : translateDynamicText(check.reason);
+        ctx.font = 'bold 9px Tahoma, "Segoe UI", Arial, sans-serif';
         ctx.textAlign = 'center';
+        if ('direction' in ctx) ctx.direction = isRTL() ? 'rtl' : 'ltr';
         const lx = Math.round(gx + gw / 2);
         const ly = Math.round(gy - 8);
         ctx.fillStyle = '#180f0a';
@@ -1179,18 +1181,21 @@ export class Renderer {
     }
 
     // 12. Floating Damage & Resource Popups
-    ctx.font = 'bold 9px "Trebuchet MS", sans-serif';
+    ctx.font = 'bold 9px Tahoma, "Segoe UI", Arial, sans-serif';
     ctx.textAlign = 'center';
+    if ('direction' in ctx) ctx.direction = isRTL() ? 'rtl' : 'ltr';
     for (let i = 0; i < popups.length; i++) {
       const f = popups[i];
+      const txt = translateDynamicText(f.text);
       ctx.globalAlpha = Math.max(0, Math.min(1, f.life / (f.maxLife * 0.6)));
       const fx = Math.round(f.x);
       const fy = Math.round(f.y);
       ctx.fillStyle = '#180f0a';
-      ctx.fillText(f.text, fx + 1, fy + 1);
+      ctx.fillText(txt, fx + 1, fy + 1);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, fx, fy);
+      ctx.fillText(txt, fx, fy);
     }
+    if ('direction' in ctx) ctx.direction = 'ltr';
     ctx.globalAlpha = 1;
 
     // Optional developer-only simulation debug overlay (disabled by default)

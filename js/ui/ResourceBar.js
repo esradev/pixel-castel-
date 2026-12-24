@@ -60,7 +60,6 @@ export class ResourceBar {
     }
 
     if (this.els.btnSpeed) {
-      this.els.btnSpeed.textContent = `${g.gameSpeed}x`;
       this.els.btnSpeed.classList.toggle('is-fast', g.gameSpeed > 1);
     }
   }

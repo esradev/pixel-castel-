@@ -12,6 +12,7 @@ import {
 } from '../config.js';
 import { renderBiomePreview, renderWelcomeHeroCanvas } from '../biomeSprites.js';
 import { sound } from '../audio.js';
+import { getDiffLoc, getMapLoc, isRTL, t } from '../i18n.js';
 
 export class WelcomeScreen {
   constructor(game, sprites, rootEl, settingsPanel) {
@@ -137,27 +138,27 @@ export class WelcomeScreen {
             <div class="welcome-ornament" aria-hidden="true">
               <span class="orn-line"></span><span class="orn-gem"></span><span class="orn-line"></span>
             </div>
-            <h1 class="welcome-title">Crownhold</h1>
-            <p class="welcome-tagline">Build Your Kingdom. Defend Your Legacy.</p>
+            <h1 class="welcome-title">${t('appTitle')}</h1>
+            <p class="welcome-tagline">${t('appTagline')}</p>
           </div>
 
-          <nav class="welcome-menu" aria-label="Main menu">
-            <button type="button" class="gold-btn welcome-btn primary" id="w-new-campaign">New Campaign</button>
+          <nav class="welcome-menu" aria-label="${t('mainMenu')}">
+            <button type="button" class="gold-btn welcome-btn primary" id="w-new-campaign">${t('newCampaign')}</button>
             ${
               hasSave && saveInfo
                 ? `<button type="button" class="wood-btn welcome-btn" id="w-continue">
-                     <span>Continue</span>
-                     <small>${saveInfo.mapName} · W${saveInfo.waveNumber} (${saveInfo.difficultyName})</small>
+                     <span>${t('continueCampaign')}</span>
+                     <small>${getMapLoc(saveInfo.mapId || 'mountain', { name: saveInfo.mapName }).name} · ${t('wavePrefix')}${saveInfo.waveNumber} (${getDiffLoc(saveInfo.difficultyId || 'normal', { name: saveInfo.difficultyName }).name})</small>
                    </button>`
                 : ''
             }
             <div class="welcome-btn-pair">
-              <button type="button" class="wood-btn welcome-btn secondary" id="w-settings">Settings</button>
-              <button type="button" class="wood-btn welcome-btn secondary" id="w-about">About</button>
+              <button type="button" class="wood-btn welcome-btn secondary" id="w-settings">${t('settings')}</button>
+              <button type="button" class="wood-btn welcome-btn secondary" id="w-about">${t('about')}</button>
             </div>
           </nav>
 
-          <div class="welcome-footer">Classic Medieval Real-Time Strategy · Pure Pixel Art</div>
+          <div class="welcome-footer">${t('appFooter')}</div>
         </div>
       </div>
     `;
@@ -196,23 +197,27 @@ export class WelcomeScreen {
   renderSetup() {
     const mapDef = MAP_DEFS[this.selectedMap] || MAP_DEFS.mountain;
     const diffDef = DIFFICULTY_DEFS[this.selectedDifficulty] || DIFFICULTY_DEFS.normal;
+    const mapLoc = getMapLoc(this.selectedMap, mapDef);
+    const diffLoc = getDiffLoc(this.selectedDifficulty, diffDef);
     const res = INITIAL_RESOURCES;
     const icons = this.sprites.icons;
+    const backArrow = isRTL() ? '&rarr;' : '&larr;';
 
     const mapCardsHtml = MAP_ORDER.map((id) => {
       const m = MAP_DEFS[id];
+      const ml = getMapLoc(id, m);
       const active = this.selectedMap === id;
-      const traitsHtml = m.traits.map((t) => `<span class="trait-tag">${t}</span>`).join('');
+      const traitsHtml = ml.traits.map((tr) => `<span class="trait-tag">${tr}</span>`).join('');
       return `
         <button type="button" class="map-card ${active ? 'is-selected' : ''}" data-map="${id}" aria-pressed="${active}">
           <div class="map-preview-frame">
             <canvas id="map-preview-${id}" class="map-preview-canvas" width="220" height="118"></canvas>
-            <span class="map-select-badge">${active ? 'Selected' : m.environment}</span>
+            <span class="map-select-badge">${active ? t('selected') : ml.environment}</span>
           </div>
           <div class="map-card-body">
-            <div class="map-card-title">${m.name}</div>
-            <div class="map-card-tagline">${m.tagline}</div>
-            <p class="map-card-desc">${m.description}</p>
+            <div class="map-card-title">${ml.name}</div>
+            <div class="map-card-tagline">${ml.tagline}</div>
+            <p class="map-card-desc">${ml.description}</p>
             <div class="trait-list">${traitsHtml}</div>
           </div>
         </button>
@@ -221,15 +226,16 @@ export class WelcomeScreen {
 
     const diffCardsHtml = DIFFICULTY_ORDER.map((id) => {
       const d = DIFFICULTY_DEFS[id];
+      const dl = getDiffLoc(id, d);
       const active = this.selectedDifficulty === id;
-      const traitsHtml = d.traits.map((t) => `<li>${t}</li>`).join('');
+      const traitsHtml = dl.traits.map((tr) => `<li>${tr}</li>`).join('');
       return `
         <button type="button" class="diff-card is-${id} ${active ? 'is-selected' : ''}" data-diff="${id}" aria-pressed="${active}">
           <div class="diff-card-head">
-            <span class="diff-name">${d.name}</span>
-            <span class="diff-sub">${d.subtitle}</span>
+            <span class="diff-name">${dl.name}</span>
+            <span class="diff-sub">${dl.subtitle}</span>
           </div>
-          <p class="diff-desc">${d.description}</p>
+          <p class="diff-desc">${dl.description}</p>
           <ul class="diff-traits">${traitsHtml}</ul>
         </button>
       `;
@@ -242,10 +248,10 @@ export class WelcomeScreen {
 
         <div class="setup-panel">
           <header class="setup-header">
-            <button type="button" class="wood-btn small" id="s-back">&larr; Back</button>
+            <button type="button" class="wood-btn small" id="s-back">${backArrow} ${t('back')}</button>
             <div class="setup-header-titles">
-              <h2 class="setup-title">New Campaign</h2>
-              <span class="setup-subtitle">Choose your battlefield and the strength of your foes</span>
+              <h2 class="setup-title">${t('newCampaign')}</h2>
+              <span class="setup-subtitle">${t('setupSubtitle')}</span>
             </div>
             <div class="setup-header-spacer" aria-hidden="true"></div>
           </header>
@@ -254,7 +260,7 @@ export class WelcomeScreen {
             <section class="setup-section">
               <div class="section-heading">
                 <span class="section-step">I</span>
-                <h3>Select Battlefield</h3>
+                <h3>${t('selectBattlefield')}</h3>
               </div>
               <div class="map-grid">${mapCardsHtml}</div>
             </section>
@@ -262,7 +268,7 @@ export class WelcomeScreen {
             <section class="setup-section">
               <div class="section-heading">
                 <span class="section-step">II</span>
-                <h3>Enemy Difficulty</h3>
+                <h3>${t('enemyDifficulty')}</h3>
               </div>
               <div class="diff-grid">${diffCardsHtml}</div>
             </section>
@@ -270,24 +276,24 @@ export class WelcomeScreen {
             <section class="setup-section summary-section">
               <div class="section-heading">
                 <span class="section-step">III</span>
-                <h3>Campaign Summary</h3>
+                <h3>${t('campaignSummary')}</h3>
               </div>
               <div class="campaign-summary">
                 <div class="summary-col">
-                  <div class="sum-row"><span>Map</span><strong>${mapDef.name}</strong></div>
-                  <div class="sum-row"><span>Environment</span><strong>${mapDef.environment}</strong></div>
-                  <div class="sum-row"><span>Difficulty</span><strong class="sum-diff-${diffDef.id}">${diffDef.name} — ${diffDef.subtitle}</strong></div>
+                  <div class="sum-row"><span>${t('map')}</span><strong>${mapLoc.name}</strong></div>
+                  <div class="sum-row"><span>${t('environment')}</span><strong>${mapLoc.environment}</strong></div>
+                  <div class="sum-row"><span>${t('difficulty')}</span><strong class="sum-diff-${diffDef.id}">${diffLoc.name} — ${diffLoc.subtitle}</strong></div>
                 </div>
                 <div class="summary-col">
-                  <div class="sum-label">Starting Resources</div>
+                  <div class="sum-label">${t('startingResources')}</div>
                   <div class="sum-resources">
-                    <span><img class="pixel-img" src="${icons.wood || ''}" alt="" />${res.wood}W</span>
-                    <span><img class="pixel-img" src="${icons.stone || ''}" alt="" />${res.stone}S</span>
-                    <span><img class="pixel-img" src="${icons.food || ''}" alt="" />${res.food}F</span>
-                    <span><img class="pixel-img" src="${icons.gold || ''}" alt="" />${res.gold}G</span>
+                    <span class="num-ltr"><img class="pixel-img" src="${icons.wood || ''}" alt="" />${res.wood}</span>
+                    <span class="num-ltr"><img class="pixel-img" src="${icons.stone || ''}" alt="" />${res.stone}</span>
+                    <span class="num-ltr"><img class="pixel-img" src="${icons.food || ''}" alt="" />${res.food}</span>
+                    <span class="num-ltr"><img class="pixel-img" src="${icons.gold || ''}" alt="" />${res.gold}</span>
                   </div>
-                  <div class="sum-row compact"><span>Initial Keep</span><strong>1 Keep · 1 Small House</strong></div>
-                  <div class="sum-row compact"><span>Starting Force</span><strong>1 King · 5 Royal Guards · ${WORKER_CONFIG.initialCount} Workers (Pop 3 / 3)</strong></div>
+                  <div class="sum-row compact"><span>${t('initialKeep')}</span><strong>${t('initialKeepVal')}</strong></div>
+                  <div class="sum-row compact"><span>${t('startingForce')}</span><strong>${t('startingForceVal', { count: WORKER_CONFIG.initialCount })}</strong></div>
                 </div>
               </div>
             </section>
@@ -295,9 +301,9 @@ export class WelcomeScreen {
 
           <footer class="setup-footer">
             <div class="setup-footer-note">
-              Selected: <strong>${mapDef.name}</strong> · <strong>${diffDef.name}</strong>
+              ${t('selected')}: <strong>${mapLoc.name}</strong> · <strong>${diffLoc.name}</strong>
             </div>
-            <button type="button" class="gold-btn start-campaign-btn" id="s-start">Start Campaign</button>
+            <button type="button" class="gold-btn start-campaign-btn" id="s-start">${t('startCampaign')}</button>
           </footer>
         </div>
       </div>
@@ -348,14 +354,15 @@ export class WelcomeScreen {
   }
 
   renderSettings() {
+    const backArrow = isRTL() ? '&rarr;' : '&larr;';
     this.rootEl.innerHTML = `
       <div class="setup-stage">
         <canvas id="welcome-hero-canvas" class="welcome-hero-canvas setup-bg-canvas" width="360" height="260" aria-hidden="true"></canvas>
         <div class="setup-backdrop" aria-hidden="true"></div>
         <div class="welcome-subpanel">
           <div class="subpanel-head">
-            <h2>Settings</h2>
-            <button type="button" class="wood-btn small" id="ws-back">&larr; Back</button>
+            <h2>${t('settings')}</h2>
+            <button type="button" class="wood-btn small" id="ws-back">${backArrow} ${t('back')}</button>
           </div>
           <div id="welcome-settings-slot" class="welcome-settings-slot"></div>
         </div>
@@ -372,23 +379,24 @@ export class WelcomeScreen {
 
   renderAbout() {
     const crestSrc = this.sprites.icons.crest || '';
+    const backArrow = isRTL() ? '&rarr;' : '&larr;';
     this.rootEl.innerHTML = `
       <div class="setup-stage">
         <canvas id="welcome-hero-canvas" class="welcome-hero-canvas setup-bg-canvas" width="360" height="260" aria-hidden="true"></canvas>
         <div class="setup-backdrop" aria-hidden="true"></div>
         <div class="welcome-subpanel">
           <div class="subpanel-head">
-            <h2>About Crownhold</h2>
-            <button type="button" class="wood-btn small" id="wa-back">&larr; Back</button>
+            <h2>${t('aboutTitle')}</h2>
+            <button type="button" class="wood-btn small" id="wa-back">${backArrow} ${t('back')}</button>
           </div>
           <div class="about-body">
-            <img class="pixel-img about-crest" src="${crestSrc}" alt="Crownhold emblem" />
-            <p><strong>Crownhold</strong> is a handcrafted medieval real-time strategy game built in pure HTML5, CSS3, Canvas API, and vanilla JavaScript.</p>
-            <p>Command builders who gather materials and construct staged castles, raise swordsmen and archers at the Barracks, defend against escalating raids across three distinct realms, and fortify your kingdom.</p>
+            <img class="pixel-img about-crest" src="${crestSrc}" alt="${t('appTitle')}" />
+            <p>${t('aboutP1')}</p>
+            <p>${t('aboutP2')}</p>
             <div class="about-features">
-              <div><strong>3 Playable Realms:</strong> Desert Oasis, Frozen Frontier &amp; Highland Fortress</div>
-              <div><strong>3 Difficulty Tiers:</strong> Real enemy stats, wave sizes &amp; raid timing</div>
-              <div><strong>Save &amp; Continue:</strong> Auto-saves on wave clear + manual save in Pause menu</div>
+              <div><strong>${t('aboutF1Title')}</strong> ${t('aboutF1Text')}</div>
+              <div><strong>${t('aboutF2Title')}</strong> ${t('aboutF2Text')}</div>
+              <div><strong>${t('aboutF3Title')}</strong> ${t('aboutF3Text')}</div>
             </div>
           </div>
         </div>
@@ -404,6 +412,8 @@ export class WelcomeScreen {
   renderTransition() {
     const mapDef = MAP_DEFS[this.selectedMap] || MAP_DEFS.mountain;
     const diffDef = DIFFICULTY_DEFS[this.selectedDifficulty] || DIFFICULTY_DEFS.normal;
+    const mapLoc = getMapLoc(this.selectedMap, mapDef);
+    const diffLoc = getDiffLoc(this.selectedDifficulty, diffDef);
 
     this.rootEl.innerHTML = `
       <div class="transition-stage">
@@ -411,12 +421,12 @@ export class WelcomeScreen {
           <div class="transition-frame">
             <canvas id="transition-preview-canvas" class="transition-preview-canvas" width="280" height="146"></canvas>
           </div>
-          <div class="transition-kicker">${diffDef.name} Campaign · ${mapDef.environment}</div>
-          <h2 class="transition-map-name">${mapDef.name}</h2>
+          <div class="transition-kicker">${t('campaignLabel', { diff: diffLoc.name, env: mapLoc.environment })}</div>
+          <h2 class="transition-map-name">${mapLoc.name}</h2>
           <div class="welcome-ornament" aria-hidden="true">
             <span class="orn-line"></span><span class="orn-gem"></span><span class="orn-line"></span>
           </div>
-          <p class="transition-motto">Your Kingdom Begins</p>
+          <p class="transition-motto">${t('kingdomBegins')}</p>
         </div>
       </div>
     `;

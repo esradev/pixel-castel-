@@ -1,6 +1,7 @@
 // Crownhold — NotificationManager, CommandModeIndicator, PauseMenu & SettingsPanel
 
 import { BUILDING_DEFS, COMMAND_MODES, GAME_SPEEDS } from '../config.js';
+import { getBuildingName, getLanguage, t } from '../i18n.js';
 
 export class NotificationManager {
   constructor(stackEl) {
@@ -67,33 +68,34 @@ export class CommandModeIndicator {
 
     if (isBuilding) {
       const def = BUILDING_DEFS[g.placingType];
+      const bName = getBuildingName(def.id, def.name);
       const costChips = ['wood', 'stone', 'food', 'gold']
         .filter((k) => (def.cost[k] || 0) > 0)
         .map((k) => `<span class="cost-chip ${(g.resources[k] || 0) < def.cost[k] ? 'is-short' : ''}"><img class="pixel-img" src="${ic[k]}" alt="" />${def.cost[k]}</span>`)
         .join('');
       this.els.icon.src = ic[def.id];
-      this.els.title.textContent = def.name;
-      bar.dataset.tooltip = def.name;
+      this.els.title.textContent = bName;
+      bar.dataset.tooltip = bName;
       this.els.hint.innerHTML = `${costChips}`;
     } else if (g.commandMode === COMMAND_MODES.MOVE) {
       this.els.icon.src = ic.move;
-      this.els.title.textContent = 'Move';
-      bar.dataset.tooltip = 'Move';
+      this.els.title.textContent = t('move');
+      bar.dataset.tooltip = t('move');
       this.els.hint.innerHTML = '';
     } else if (g.commandMode === COMMAND_MODES.ATTACK) {
       this.els.icon.src = ic.attack;
-      this.els.title.textContent = 'Attack';
-      bar.dataset.tooltip = 'Attack';
+      this.els.title.textContent = t('attack');
+      bar.dataset.tooltip = t('attack');
       this.els.hint.innerHTML = '';
     } else if (g.commandMode === COMMAND_MODES.PATROL) {
       this.els.icon.src = ic.patrol;
-      this.els.title.textContent = 'Patrol';
-      bar.dataset.tooltip = 'Patrol';
+      this.els.title.textContent = t('patrol');
+      bar.dataset.tooltip = t('patrol');
       this.els.hint.innerHTML = '';
     } else if (g.commandMode === COMMAND_MODES.REPAIR) {
       this.els.icon.src = ic.repair;
-      this.els.title.textContent = 'Repair';
-      bar.dataset.tooltip = 'Repair';
+      this.els.title.textContent = t('repair');
+      bar.dataset.tooltip = t('repair');
       this.els.hint.innerHTML = '';
     } else {
       this.els.icon.src = ic.shield;
@@ -114,48 +116,62 @@ export class SettingsPanel {
     const g = this.game;
     const s = g.settings;
     const ic = this.sprites.icons;
+    const lang = getLanguage();
     const speedIcons = { 1: ic.speed1, 1.5: ic.speed2, 2: ic.speed3 };
     const speedBtns = GAME_SPEEDS.map(
       (spd) =>
-        `<button type="button" class="wood-btn small icon-chip-btn ${g.gameSpeed === spd ? 'royal' : ''}" data-set-speed="${spd}" data-tooltip="${spd}x" aria-label="${spd}x"><img class="btn-icon pixel-img" src="${speedIcons[spd] || ic.speed1}" alt="" />${spd}x</button>`
+        `<button type="button" class="wood-btn small icon-chip-btn ${g.gameSpeed === spd ? 'royal' : ''}" data-set-speed="${spd}" data-tooltip="${spd}x" aria-label="${spd}x"><img class="btn-icon pixel-img" src="${speedIcons[spd] || ic.speed1}" alt="" /><span class="num-ltr">${spd}x</span></button>`
     ).join('');
 
     const qBtn = (val, label) =>
       `<button type="button" class="wood-btn small ${s.visualQuality === val ? 'royal' : ''}" data-set-q="${val}">${label}</button>`;
     const scaleBtn = (val, label) =>
-      `<button type="button" class="wood-btn small ${Math.abs(s.uiScale - val) < 0.02 ? 'royal' : ''}" data-set-scale="${val}">${label}</button>`;
+      `<button type="button" class="wood-btn small ${Math.abs(s.uiScale - val) < 0.02 ? 'royal' : ''}" data-set-scale="${val}"><span class="num-ltr">${label}</span></button>`;
     const sensBtn = (val, label) =>
-      `<button type="button" class="wood-btn small ${Math.abs(s.cameraSensitivity - val) < 0.05 ? 'royal' : ''}" data-set-sens="${val}">${label}</button>`;
+      `<button type="button" class="wood-btn small ${Math.abs(s.cameraSensitivity - val) < 0.05 ? 'royal' : ''}" data-set-sens="${val}"><span class="num-ltr">${label}</span></button>`;
 
     container.innerHTML = `
       <div class="settings-grid">
         <div class="setting-row">
-          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${g.soundMuted ? ic.soundOff : ic.soundOn}" alt="" /><strong>SFX</strong></div>
-          <button type="button" class="wood-btn small icon-chip-btn ${g.soundMuted ? '' : 'royal'}" id="set-sound" data-tooltip="${g.soundMuted ? 'Sound Off' : 'Sound On'}" aria-label="${g.soundMuted ? 'Sound Off' : 'Sound On'}"><img class="btn-icon pixel-img" src="${g.soundMuted ? ic.soundOff : ic.soundOn}" alt="" /></button>
+          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.map}" alt="" /><strong>${t('language')}</strong></div>
+          <div class="setting-btns" role="group" aria-label="${t('language')}">
+            <button type="button" class="wood-btn small lang-btn ${lang === 'en' ? 'royal' : ''}" data-set-lang="en">${t('langEn')}</button>
+            <button type="button" class="wood-btn small lang-btn ${lang === 'fa' ? 'royal' : ''}" data-set-lang="fa">${t('langFa')}</button>
+          </div>
         </div>
         <div class="setting-row">
-          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.speed2}" alt="" /><strong>Speed</strong></div>
+          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${g.soundMuted ? ic.soundOff : ic.soundOn}" alt="" /><strong>${t('set_sfx')}</strong></div>
+          <button type="button" class="wood-btn small icon-chip-btn ${g.soundMuted ? '' : 'royal'}" id="set-sound" data-tooltip="${g.soundMuted ? t('set_soundOff') : t('set_soundOn')}" aria-label="${g.soundMuted ? t('set_soundOff') : t('set_soundOn')}"><img class="btn-icon pixel-img" src="${g.soundMuted ? ic.soundOff : ic.soundOn}" alt="" /></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.speed2}" alt="" /><strong>${t('set_speed')}</strong></div>
           <div class="setting-btns">${speedBtns}</div>
         </div>
         <div class="setting-row">
-          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.settings}" alt="" /><strong>Quality</strong></div>
-          <div class="setting-btns">${qBtn('high', 'Hi')}${qBtn('balanced', 'Med')}${qBtn('performance', 'Lo')}</div>
+          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.settings}" alt="" /><strong>${t('set_quality')}</strong></div>
+          <div class="setting-btns">${qBtn('high', t('set_hi'))}${qBtn('balanced', t('set_med'))}${qBtn('performance', t('set_lo'))}</div>
         </div>
         <div class="setting-row">
-          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.zoomIn}" alt="" /><strong>Scale</strong></div>
+          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.zoomIn}" alt="" /><strong>${t('set_scale')}</strong></div>
           <div class="setting-btns">${scaleBtn(0.9, '90%')}${scaleBtn(1.0, '100%')}${scaleBtn(1.1, '110%')}</div>
         </div>
         <div class="setting-row">
-          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.map}" alt="" /><strong>Pan</strong></div>
+          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.move}" alt="" /><strong>${t('set_pan')}</strong></div>
           <div class="setting-btns">${sensBtn(0.7, '0.7')}${sensBtn(1.0, '1.0')}${sensBtn(1.4, '1.4')}</div>
         </div>
         <div class="setting-row">
-          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.info}" alt="" /><strong>Hints</strong></div>
-          <button type="button" class="wood-btn small icon-chip-btn ${s.showHints ? 'royal' : ''}" id="set-hints" data-tooltip="${s.showHints ? 'Hints On' : 'Hints Off'}" aria-label="${s.showHints ? 'Hints On' : 'Hints Off'}"><img class="btn-icon pixel-img" src="${s.showHints ? ic.check : ic.blocked}" alt="" /></button>
+          <div class="setting-label setting-icon-label"><img class="btn-icon pixel-img" src="${ic.info}" alt="" /><strong>${t('set_hints')}</strong></div>
+          <button type="button" class="wood-btn small icon-chip-btn ${s.showHints ? 'royal' : ''}" id="set-hints" data-tooltip="${s.showHints ? t('set_hintsOn') : t('set_hintsOff')}" aria-label="${s.showHints ? t('set_hintsOn') : t('set_hintsOff')}"><img class="btn-icon pixel-img" src="${s.showHints ? ic.check : ic.blocked}" alt="" /></button>
         </div>
       </div>
     `;
 
+    container.querySelectorAll('[data-set-lang]').forEach((b) => {
+      b.addEventListener('click', () => {
+        g.setLanguage(b.getAttribute('data-set-lang'));
+        if (rerender) rerender();
+      });
+    });
     document.getElementById('set-sound').addEventListener('click', () => { g.toggleMute(); rerender(); });
     document.getElementById('set-hints').addEventListener('click', () => {
       g.updateSetting('showHints', !g.settings.showHints);
@@ -202,34 +218,34 @@ export class PauseMenu {
 
     this.els.stats.classList.remove('is-hidden');
     this.els.stats.innerHTML = `
-      <div class="modal-stat">Wave<strong>${g.waveNumber}</strong></div>
-      <div class="modal-stat">Raiders Slain<strong>${g.stats.enemiesDefeated}</strong></div>
-      <div class="modal-stat">Built<strong>${g.stats.buildingsConstructed}</strong></div>
-      <div class="modal-stat">Lost<strong>${g.stats.soldiersLost}</strong></div>
+      <div class="modal-stat">${t('statWave')}<strong>${g.waveNumber}</strong></div>
+      <div class="modal-stat">${t('statRaidersSlain')}<strong>${g.stats.enemiesDefeated}</strong></div>
+      <div class="modal-stat">${t('statBuilt')}<strong>${g.stats.buildingsConstructed}</strong></div>
+      <div class="modal-stat">${t('statLost')}<strong>${g.stats.soldiersLost}</strong></div>
     `;
 
     if (type === 'VICTORY') {
-      this.els.title.textContent = 'Victory!';
-      this.els.message.textContent = 'All raiding waves have been repelled. Crownhold stands strong!';
+      this.els.title.textContent = t('victoryTitle');
+      this.els.message.textContent = t('victoryMsg');
       this.els.actions.innerHTML = `
-        <button type="button" class="gold-btn" id="m-endless">Keep Playing</button>
-        <button type="button" class="wood-btn" id="m-restart">Play Again</button>
-        <button type="button" class="wood-btn" id="m-menu">Main Menu</button>
+        <button type="button" class="gold-btn" id="m-endless">${t('keepPlaying')}</button>
+        <button type="button" class="wood-btn" id="m-restart">${t('playAgain')}</button>
+        <button type="button" class="wood-btn" id="m-menu">${t('mainMenu')}</button>
       `;
       document.getElementById('m-endless').addEventListener('click', () => g.continueEndless());
       document.getElementById('m-restart').addEventListener('click', () => g.restartGame());
       document.getElementById('m-menu').addEventListener('click', () => g.returnToMainMenu());
     } else if (type === 'GAME_OVER') {
       if (g.defeatReason === 'KING_FALLEN') {
-        this.els.title.textContent = 'The King Has Fallen!';
-        this.els.message.textContent = 'Your sovereign fell in battle. Defend the King and rally Crownhold anew.';
+        this.els.title.textContent = t('kingFallenTitle');
+        this.els.message.textContent = t('kingFallenMsg');
       } else {
-        this.els.title.textContent = 'Keep Fallen';
-        this.els.message.textContent = 'Your stone keep was breached by raiders. Rally anew and defend the valley.';
+        this.els.title.textContent = t('keepFallenTitle');
+        this.els.message.textContent = t('keepFallenMsg');
       }
       this.els.actions.innerHTML = `
-        <button type="button" class="gold-btn" id="m-restart">Play Again</button>
-        <button type="button" class="wood-btn" id="m-menu">Main Menu</button>
+        <button type="button" class="gold-btn" id="m-restart">${t('playAgain')}</button>
+        <button type="button" class="wood-btn" id="m-menu">${t('mainMenu')}</button>
       `;
       document.getElementById('m-restart').addEventListener('click', () => g.restartGame());
       document.getElementById('m-menu').addEventListener('click', () => g.returnToMainMenu());
@@ -237,26 +253,27 @@ export class PauseMenu {
   }
 
   renderPauseRoot() {
+    this.subView = null;
     const g = this.game;
     const ic = this.sprites.icons;
-    this.els.title.textContent = 'Paused';
+    this.els.title.textContent = t('paused');
     this.els.message.textContent = '';
     this.els.stats.classList.remove('is-hidden');
     this.els.stats.innerHTML = `
-      <div class="modal-stat"><img class="stat-icon pixel-img" src="${ic.raidHorn}" alt="" /><strong>${g.waveNumber}</strong></div>
-      <div class="modal-stat"><img class="stat-icon pixel-img" src="${ic.attack}" alt="" /><strong>${g.stats.enemiesDefeated}</strong></div>
-      <div class="modal-stat"><img class="stat-icon pixel-img" src="${ic.house}" alt="" /><strong>${g.stats.buildingsConstructed}</strong></div>
-      <div class="modal-stat"><img class="stat-icon pixel-img" src="${ic.worker}" alt="" /><strong>${g.workers.length}</strong></div>
+      <div class="modal-stat" data-tooltip="${t('statWave')}"><img class="stat-icon pixel-img" src="${ic.raidHorn}" alt="" /><strong>${g.waveNumber}</strong></div>
+      <div class="modal-stat" data-tooltip="${t('raiders')}"><img class="stat-icon pixel-img" src="${ic.attack}" alt="" /><strong>${g.stats.enemiesDefeated}</strong></div>
+      <div class="modal-stat" data-tooltip="${t('statBuilt')}"><img class="stat-icon pixel-img" src="${ic.house}" alt="" /><strong>${g.stats.buildingsConstructed}</strong></div>
+      <div class="modal-stat" data-tooltip="${t('workers')}"><img class="stat-icon pixel-img" src="${ic.worker}" alt="" /><strong>${g.workers.length}</strong></div>
     `;
     this.els.actions.innerHTML = `
-      <button type="button" class="gold-btn icon-cta-btn" id="m-resume" data-tooltip="Resume" aria-label="Resume"><img class="btn-icon pixel-img" src="${ic.play}" alt="" /></button>
+      <button type="button" class="gold-btn icon-cta-btn" id="m-resume" data-tooltip="${t('resume')}" aria-label="${t('resume')}"><img class="btn-icon pixel-img" src="${ic.play}" alt="" /></button>
       <div class="modal-icon-grid">
-        <button type="button" class="wood-btn icon-grid-btn ${g.soundMuted ? '' : 'royal'}" id="m-sound" data-tooltip="${g.soundMuted ? 'Sound Off' : 'Sound On'}" aria-label="${g.soundMuted ? 'Sound Off' : 'Sound On'}"><img class="btn-icon pixel-img" src="${g.soundMuted ? ic.soundOff : ic.soundOn}" alt="" /></button>
-        <button type="button" class="wood-btn icon-grid-btn" id="m-save" data-tooltip="Save Game" aria-label="Save Game"><img class="btn-icon pixel-img" src="${ic.save}" alt="" /></button>
-        <button type="button" class="wood-btn icon-grid-btn" id="m-settings" data-tooltip="Settings" aria-label="Settings"><img class="btn-icon pixel-img" src="${ic.settings}" alt="" /></button>
-        <button type="button" class="wood-btn icon-grid-btn" id="m-help" data-tooltip="Field Guide" aria-label="Field Guide"><img class="btn-icon pixel-img" src="${ic.help}" alt="" /></button>
-        <button type="button" class="wood-btn icon-grid-btn" id="m-restart" data-tooltip="Restart" aria-label="Restart"><img class="btn-icon pixel-img" src="${ic.restart}" alt="" /></button>
-        <button type="button" class="wood-btn danger icon-grid-btn" id="m-menu" data-tooltip="Main Menu" aria-label="Main Menu"><img class="btn-icon pixel-img" src="${ic.menuExit}" alt="" /></button>
+        <button type="button" class="wood-btn icon-grid-btn ${g.soundMuted ? '' : 'royal'}" id="m-sound" data-tooltip="${g.soundMuted ? t('set_soundOff') : t('set_soundOn')}" aria-label="${g.soundMuted ? t('set_soundOff') : t('set_soundOn')}"><img class="btn-icon pixel-img" src="${g.soundMuted ? ic.soundOff : ic.soundOn}" alt="" /></button>
+        <button type="button" class="wood-btn icon-grid-btn" id="m-save" data-tooltip="${t('save')}" aria-label="${t('save')}"><img class="btn-icon pixel-img" src="${ic.save}" alt="" /></button>
+        <button type="button" class="wood-btn icon-grid-btn" id="m-settings" data-tooltip="${t('settings')}" aria-label="${t('settings')}"><img class="btn-icon pixel-img" src="${ic.settings}" alt="" /></button>
+        <button type="button" class="wood-btn icon-grid-btn" id="m-help" data-tooltip="${t('help')}" aria-label="${t('help')}"><img class="btn-icon pixel-img" src="${ic.help}" alt="" /></button>
+        <button type="button" class="wood-btn icon-grid-btn" id="m-restart" data-tooltip="${t('restart')}" aria-label="${t('restart')}"><img class="btn-icon pixel-img" src="${ic.restart}" alt="" /></button>
+        <button type="button" class="wood-btn danger icon-grid-btn" id="m-menu" data-tooltip="${t('mainMenu')}" aria-label="${t('mainMenu')}"><img class="btn-icon pixel-img" src="${ic.menuExit}" alt="" /></button>
       </div>
     `;
     document.getElementById('m-resume').addEventListener('click', () => g.togglePause());
@@ -269,29 +286,31 @@ export class PauseMenu {
   }
 
   renderPauseSettings() {
-    this.els.title.textContent = 'Settings';
-    this.els.message.textContent = 'Tune display, pace, and audio controls.';
+    this.subView = 'settings';
+    this.els.title.textContent = t('settings');
+    this.els.message.textContent = t('set_tuneDesc');
     this.els.stats.classList.add('is-hidden');
     this.els.actions.innerHTML = `
       <div id="modal-settings-slot" class="modal-settings-slot"></div>
-      <button type="button" class="gold-btn" id="m-back">Back</button>
+      <button type="button" class="gold-btn" id="m-back">${t('back')}</button>
     `;
     this.settingsPanel.render(document.getElementById('modal-settings-slot'), () => this.renderPauseSettings());
     document.getElementById('m-back').addEventListener('click', () => this.renderPauseRoot());
   }
 
   renderPauseHelp() {
-    this.els.title.textContent = 'Field Guide';
-    this.els.message.textContent = 'Essential controls for commanding Crownhold.';
+    this.subView = 'help';
+    this.els.title.textContent = t('guideTitle');
+    this.els.message.textContent = t('guideSubtitle');
     this.els.stats.classList.add('is-hidden');
     this.els.actions.innerHTML = `
       <div class="help-box">
-        <p><strong>Mobile:</strong> Drag to pan · Pinch to zoom · Tap resource nodes to inspect reserves · Tap building/worker/soldier to command.</p>
-        <p><strong>Economy:</strong> Build a Woodcutter's Hut, Quarry, Gold Mine, or Farm; one free worker is auto-assigned and physically gathers &amp; hauls goods to storage.</p>
-        <p><strong>Royal Retinue:</strong> Protect The King! Five Royal Guards escort and defend him automatically. Houses add +3 population capacity each.</p>
-        <p><strong>Hotkeys:</strong> B Build · U Army · G Workers · K Kingdom · M Map · O Settings · H Keep · P Pause · Esc Cancel.</p>
+        <p><strong>${t('guideMobileLabel')}</strong> ${t('guideMobileText')}</p>
+        <p><strong>${t('guideEconLabel')}</strong> ${t('guideEconText')}</p>
+        <p><strong>${t('guideRoyalLabel')}</strong> ${t('guideRoyalText')}</p>
+        <p><strong>${t('guideHotkeysLabel')}</strong> ${t('guideHotkeysText')}</p>
       </div>
-      <button type="button" class="gold-btn" id="m-back">Back</button>
+      <button type="button" class="gold-btn" id="m-back">${t('back')}</button>
     `;
     document.getElementById('m-back').addEventListener('click', () => this.renderPauseRoot());
   }

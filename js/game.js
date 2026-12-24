@@ -20,6 +20,7 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from './config.js';
+import { applyDocumentDirection, setLanguage, translateDynamicText } from './i18n.js';
 import { createSpriteLibrary } from './sprites.js';
 import { WorldMap } from './world.js';
 import {
@@ -157,6 +158,15 @@ export class CrownholdGame {
   applySettings() {
     document.documentElement.style.setProperty('--ui-scale', String(this.settings.uiScale || 1.0));
     document.body.classList.toggle('hide-hints', !this.settings.showHints);
+    applyDocumentDirection();
+  }
+
+  setLanguage(lang) {
+    setLanguage(lang);
+    sound.playSelect();
+    if (this.ui && typeof this.ui.applyLanguage === 'function') {
+      this.ui.applyLanguage();
+    }
   }
 
   updateSetting(key, value) {
@@ -184,7 +194,7 @@ export class CrownholdGame {
   }
 
   notify(text, kind = 'info', duration = 2400) {
-    this.ui.showToast(text, duration, kind);
+    this.ui.showToast(translateDynamicText(text), duration, kind);
   }
 
   bindWindowEvents() {

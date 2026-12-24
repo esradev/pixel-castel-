@@ -3,6 +3,7 @@
 // Never auto-constructs: choosing a building enters ghost placement mode pre-centered on the spot.
 
 import { BUILD_ORDER, BUILDING_DEFS, TERRAIN, TILE_SIZE } from '../config.js';
+import { getBuildingName, t } from '../i18n.js';
 import { renderCostChips } from './ResourceBar.js';
 
 function checkTerrainAffordability(cost, resources) {
@@ -162,12 +163,13 @@ export class ContextMenu {
     const cardsHtml = options
       .map((opt) => {
         const { id, def, affordable, anchorTx, anchorTy } = opt;
+        const bName = getBuildingName(id, def.name);
         const metaChips = [];
         if (def.requiredWorkers > 0) {
-          metaChips.push(`<span class="ctx-meta-chip"><img class="pixel-img" src="${ic.worker}" alt="" />${def.requiredWorkers}</span>`);
+          metaChips.push(`<span class="ctx-meta-chip" data-tooltip="${t('workers')}"><img class="pixel-img" src="${ic.worker}" alt="" />${def.requiredWorkers}</span>`);
         }
         if (def.popBonus > 0) {
-          metaChips.push(`<span class="ctx-meta-chip"><img class="pixel-img" src="${ic.pop}" alt="" />+${def.popBonus}</span>`);
+          metaChips.push(`<span class="ctx-meta-chip" data-tooltip="${t('pop')}"><img class="pixel-img" src="${ic.pop}" alt="" />+${def.popBonus}</span>`);
         }
         const statusIcon = affordable ? ic.check : ic.blocked;
         const statusCls = affordable ? 'is-ok' : 'is-short';
@@ -180,13 +182,13 @@ export class ContextMenu {
               data-ctx-build="${id}"
               data-ctx-tx="${anchorTx}"
               data-ctx-ty="${anchorTy}"
-              data-tooltip="${def.name}"
-              aria-label="${def.name}"
+              data-tooltip="${bName}"
+              aria-label="${bName}"
               aria-disabled="${affordable ? 'false' : 'true'}"
             >
               <span class="ctx-state-dot ${statusCls}"><img class="pixel-img" src="${statusIcon}" alt="" /></span>
               <div class="ctx-card-art">
-                <img class="pixel-img" src="${ic[id]}" alt="${def.name}" />
+                <img class="pixel-img" src="${ic[id]}" alt="${bName}" />
               </div>
               <div class="ctx-card-meta">${metaChips.join('')}</div>
               <div class="ctx-cost-row">${renderCostChips(def.cost, g.resources, ic)}</div>
@@ -196,8 +198,8 @@ export class ContextMenu {
               class="item-info-button ctx-info-btn"
               data-info-kind="building"
               data-info-id="${id}"
-              data-tooltip="${def.name}"
-              aria-label="${def.name}"
+              data-tooltip="${bName}"
+              aria-label="${bName}"
             ><img class="pixel-img" src="${ic.info}" alt="" /></button>
           </div>
         `;
@@ -207,7 +209,7 @@ export class ContextMenu {
     this.el.innerHTML = `
       <div class="ctx-head">
         <div class="ctx-env-strip">${badges.join('')}</div>
-        <button type="button" class="ctx-close-btn" id="ctx-close" data-tooltip="Close" aria-label="Close">
+        <button type="button" class="ctx-close-btn" id="ctx-close" data-tooltip="${t('close')}" aria-label="${t('close')}">
           <img class="pixel-img" src="${ic.close}" alt="" />
         </button>
       </div>
