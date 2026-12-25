@@ -204,12 +204,18 @@ export class UIController {
     const zoomIn = document.getElementById('btn-zoom-in');
     const zoomOut = document.getElementById('btn-zoom-out');
     const centerKeep = document.getElementById('btn-center-keep');
+    const rotLeft = document.getElementById('btn-rotate-left');
+    const rotRight = document.getElementById('btn-rotate-right');
+    const resetAngle = document.getElementById('btn-reset-angle');
     const cancelPlace = document.getElementById('btn-cancel-place');
     const closeSheet = document.getElementById('btn-close-sheet');
 
     if (zoomIn) zoomIn.addEventListener('click', () => this.game.setZoom(this.game.camera.zoom * 1.22));
     if (zoomOut) zoomOut.addEventListener('click', () => this.game.setZoom(this.game.camera.zoom * 0.82));
     if (centerKeep) centerKeep.addEventListener('click', () => this.game.centerOnKeep());
+    if (rotLeft) rotLeft.addEventListener('click', () => this.game.rotateCameraBy(Math.PI * 0.25, 0));
+    if (rotRight) rotRight.addEventListener('click', () => this.game.rotateCameraBy(-Math.PI * 0.25, 0));
+    if (resetAngle) resetAngle.addEventListener('click', () => this.game.resetCameraAngle());
     if (cancelPlace) cancelPlace.addEventListener('click', () => this.game.cancelAction());
     if (this.el.btnRotatePlace) this.el.btnRotatePlace.addEventListener('click', () => this.game.rotatePlacementVariant());
     if (this.el.btnConfirmPlace) this.el.btnConfirmPlace.addEventListener('click', () => this.game.confirmPlacement());

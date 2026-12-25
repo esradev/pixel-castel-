@@ -63,6 +63,7 @@ import { CombatSystem, TaskSystem, UnitManager } from './sim/simulation.js';
 import { toggleDebugMode } from './sim/debug.js';
 import { VisualShowcase } from './art/showcase.js';
 import { Renderer } from './renderer.js';
+import { Renderer3D } from './renderer3d.js';
 import { InputController } from './input.js';
 import { UIController } from './ui.js';
 import { sound } from './audio.js';
@@ -71,7 +72,17 @@ export class CrownholdGame {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
     this.sprites = createSpriteLibrary();
-    this.renderer = new Renderer(this.canvas, this.sprites);
+    try {
+      this.renderer = new Renderer3D(this.canvas, this.sprites);
+    } catch (err) {
+      console.warn('WebGL unavailable, falling back to 2D renderer:', err);
+      if (!this.canvas.getContext('2d') && this.canvas.parentNode) {
+        const fresh = this.canvas.cloneNode(false);
+        this.canvas.parentNode.replaceChild(fresh, this.canvas);
+        this.canvas = fresh;
+      }
+      this.renderer = new Renderer(this.canvas, this.sprites);
+    }
     this.campaign = { ...DEFAULT_CAMPAIGN };
     this.mapId = this.campaign.map;
     this.difficultyId = this.campaign.difficulty;
@@ -91,7 +102,7 @@ export class CrownholdGame {
     this.commandMode = COMMAND_MODES.NORMAL;
     this.ui = new UIController(this, this.sprites);
 
-    this.camera = { x: 400, y: 315, zoom: 1.35 };
+    this.camera = { x: 400, y: 315, zoom: 1.35, yaw: 0, pitch: 0.78, targetYaw: 0, targetPitch: 0.78 };
     this.resources = { ...INITIAL_RESOURCES };
     this.economy = new EconomyManager();
     this.buildings = [];
@@ -602,6 +613,32 @@ export class CrownholdGame {
     this.clampCamera();
   }
 
+  panScreen(dxScreen, dyScreen) {
+    const yaw = this.camera.yaw || 0;
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    const worldDx = dxScreen * cos + dyScreen * sin;
+    const worldDy = -dxScreen * sin + dyScreen * cos;
+    this.panBy(worldDx, worldDy);
+  }
+
+  rotateCameraBy(dYaw, dPitch = 0) {
+    if (typeof this.camera.targetYaw !== 'number') this.camera.targetYaw = this.camera.yaw || 0;
+    if (typeof this.camera.targetPitch !== 'number') this.camera.targetPitch = this.camera.pitch ?? 0.78;
+    this.camera.targetYaw += dYaw;
+    if (dPitch !== 0) {
+      this.camera.targetPitch = Math.max(0.38, Math.min(1.38, this.camera.targetPitch + dPitch));
+    }
+  }
+
+  resetCameraAngle() {
+    const cur = this.camera.yaw || 0;
+    // Rotate smoothly via shortest path back to north (0 mod 2π)
+    const turns = Math.round(cur / (Math.PI * 2));
+    this.camera.targetYaw = turns * Math.PI * 2;
+    this.camera.targetPitch = 0.78;
+  }
+
   clampCamera() {
     const minZoom = this.getMinZoom();
     if (this.camera.zoom < minZoom) {
@@ -1036,8 +1073,6 @@ export class CrownholdGame {
     const x1 = Math.max(box.x0, box.x1);
     const y0 = Math.min(box.y0, box.y1);
     const y1 = Math.max(box.y0, box.y1);
-    const a = this.renderer.screenToWorld(x0, y0, this.camera);
-    const b = this.renderer.screenToWorld(x1, y1, this.camera);
     this.selectedBuildingId = null;
     this.selectedWorkerId = null;
     for (let i = 0; i < this.workers.length; i++) this.workers[i].selected = false;
@@ -1045,7 +1080,8 @@ export class CrownholdGame {
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
       if (u.team !== 'player' || u.hp <= 0) continue;
-      if (u.x >= a.x && u.x <= b.x && u.y >= a.y && u.y <= b.y) {
+      const pt = this.renderer.worldToScreen(u.x, u.y, this.camera, 0.5);
+      if (pt.x >= x0 && pt.x <= x1 && pt.y >= y0 && pt.y <= y1) {
         u.selected = true;
         count++;
       } else {
@@ -1550,6 +1586,15 @@ export class CrownholdGame {
     this.time += dt;
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - rawDt);
 
+    // Smooth 360° camera rotation & pitch damping (gentle orbit showcase on title screen)
+    if (this.isTitleMode) {
+      this.camera.targetYaw = (this.camera.targetYaw || 0) + rawDt * 0.14;
+      this.camera.targetPitch = 0.62;
+    }
+    const camBlend = 1 - Math.exp(-10 * rawDt);
+    this.camera.yaw = (this.camera.yaw || 0) + ((this.camera.targetYaw || 0) - (this.camera.yaw || 0)) * camBlend;
+    this.camera.pitch = (this.camera.pitch ?? 0.78) + ((this.camera.targetPitch ?? 0.78) - (this.camera.pitch ?? 0.78)) * camBlend;
+
     // Keep camera panning snappy at real-time speed
     this.input.update(rawDt);
     this.world.update(dt);
@@ -1682,7 +1727,11 @@ export class CrownholdGame {
         this.updateGame(dt);
       }
       this.renderer.render(this);
-      requestAnimationFrame(tick);
+      if (this.renderer.isSoftwareGl && typeof this.renderer.afterDraw === 'function') {
+        this.renderer.afterDraw(() => tick(performance.now()));
+      } else {
+        requestAnimationFrame(tick);
+      }
     };
     requestAnimationFrame(tick);
   }
